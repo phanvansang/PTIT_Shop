@@ -64,7 +64,7 @@ function adminLogout() {
   localStorage.removeItem('ptit_user');
   adm.token = null;
   adm.user = null;
-  checkAdminAuth();
+  window.location.replace('/');
 }
 
 function switchSection(name, btn) {

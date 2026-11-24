@@ -3,10 +3,12 @@ const state = {
   pageSize: 20,
   categoryId: null,
   brandId: '',
+  retailer: '',
   search: '',
   minPrice: '',
   maxPrice: '',
   sortBy: 'rank',
+  featuredOnly: false,
   token: localStorage.getItem('ptit_token') || null,
   user: JSON.parse(localStorage.getItem('ptit_user') || 'null'),
   compareIds: JSON.parse(localStorage.getItem('ptit_compare') || '[]'),
@@ -32,6 +34,32 @@ function showToast(msg, type = '') {
   setTimeout(() => el.remove(), 3200);
 }
 
+function showCartAddedToast(productName, onViewCart) {
+  const toast = document.createElement('div');
+  toast.className = 'toast toast-cart-added';
+  toast.setAttribute('role', 'status');
+  toast.setAttribute('aria-live', 'polite');
+  const icon = document.createElement('span');
+  icon.className = 'toast-cart-icon';
+  icon.setAttribute('aria-hidden', 'true');
+  icon.textContent = '✓';
+  const copy = document.createElement('div');
+  copy.className = 'toast-cart-copy';
+  const title = document.createElement('strong');
+  title.textContent = 'Đã thêm vào giỏ hàng';
+  const name = document.createElement('span');
+  name.textContent = productName || 'Sản phẩm';
+  const action = document.createElement('button');
+  action.className = 'toast-cart-action';
+  action.type = 'button';
+  action.textContent = 'Xem giỏ hàng';
+  action.addEventListener('click', () => { toast.remove(); onViewCart(); });
+  copy.append(title, name);
+  toast.append(icon, copy, action);
+  document.getElementById('toast-container').appendChild(toast);
+  setTimeout(() => toast.remove(), 3200);
+}
+
 async function apiFetch(url, options = {}) {
   const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
   if (state.token) headers['Authorization'] = `Bearer ${state.token}`;
@@ -42,23 +70,41 @@ async function apiFetch(url, options = {}) {
 }
 
 function updateAuthUI() {
-  const btnAuth = document.getElementById('btnAuth');
-  const btnMyOrders = document.getElementById('btnMyOrders');
-  if (state.user) {
-    btnAuth.textContent = `👤 ${state.user.fullName} (Thoát)`;
-    btnAuth.className = 'btn btn-outline';
-    btnAuth.onclick = logout;
-    btnMyOrders.style.display = 'inline-flex';
-  } else {
-    btnAuth.textContent = 'Đăng nhập';
-    btnAuth.className = 'btn btn-primary';
-    btnAuth.onclick = openAuthModal;
-    btnMyOrders.style.display = 'none';
-  }
+  const isAdmin = state.user?.role === 'Admin';
+  const isCustomer = !!state.user && !isAdmin;
+  const loggedIn = !!state.user;
+  const trigger = document.getElementById('accountMenuTrigger');
+  const identity = document.getElementById('accountMenuIdentity');
+
+  document.getElementById('btnCompare').style.display = isAdmin ? 'none' : 'inline-flex';
+  document.getElementById('btnCart').style.display = isAdmin ? 'none' : 'inline-flex';
+  trigger.setAttribute('aria-label', loggedIn ? `Tài khoản ${state.user.fullName}` : 'Mở menu tài khoản');
+  identity.innerHTML = loggedIn
+    ? `<strong>${isAdmin ? 'Quản trị viên' : escapeHtml(state.user.fullName)}</strong><small>${escapeHtml(state.user.email || (isAdmin ? 'Admin' : 'Tài khoản khách hàng'))}</small>`
+    : '<strong>Chào mừng bạn</strong><small>Đăng nhập để quản lý tài khoản và đơn hàng</small>';
+  document.getElementById('accountProfileItem').hidden = !loggedIn;
+  document.getElementById('accountOrdersItem').hidden = !isCustomer;
+  document.getElementById('accountAdminItem').hidden = !isAdmin;
+  document.getElementById('accountLoginItem').hidden = loggedIn;
+  document.getElementById('accountMenuDivider').hidden = !loggedIn;
+  document.getElementById('accountLogoutItem').hidden = !loggedIn;
   document.getElementById('compareCount').textContent = state.compareIds.length;
 }
 
+function toggleAccountMenu() {
+  const dropdown = document.getElementById('accountDropdown');
+  const trigger = document.getElementById('accountMenuTrigger');
+  dropdown.hidden = !dropdown.hidden;
+  trigger.setAttribute('aria-expanded', String(!dropdown.hidden));
+}
+
+function closeAccountMenu() {
+  document.getElementById('accountDropdown').hidden = true;
+  document.getElementById('accountMenuTrigger').setAttribute('aria-expanded', 'false');
+}
+
 function logout() {
+  closeAccountMenu();
   state.token = null;
   state.user = null;
   state.cart = { items: [], totalItems: 0, totalAmount: 0 };
@@ -80,9 +126,9 @@ async function loadInitialData() {
     document.getElementById('heroTotalBrands').textContent = brands.length;
 
     const strip = document.getElementById('categoryStrip');
-    strip.innerHTML = `<button class="cat-pill active" data-cat="" onclick="selectCategory(null, this)">🏠 Tất cả</button>` +
+    strip.innerHTML = `<button type="button" class="cat-pill active" data-cat="" onclick="selectCategory(null, this)"><span class="cat-mark" aria-hidden="true"></span>Tất cả</button>` +
       categories.map(c =>
-        `<button class="cat-pill" data-cat="${c.id}" onclick="selectCategory(${c.id}, this)">${c.icon || '🏠'} ${escapeHtml(c.name)} <span class="cnt">(${c.productCount})</span></button>`
+        `<button type="button" class="cat-pill" data-cat="${c.id}" onclick="selectCategory(${c.id}, this)"><span class="cat-mark" aria-hidden="true"></span>${escapeHtml(c.name)} <span class="cnt">(${c.productCount})</span></button>`
       ).join('');
 
     const brandSel = document.getElementById('brandFilter');
@@ -90,9 +136,60 @@ async function loadInitialData() {
       brands.map(b => `<option value="${b.id}">${escapeHtml(b.name)} (${b.productCount})</option>`).join('');
 
     await loadProducts();
-    if (state.token) await loadCart();
+    await Promise.all([loadDealShelf(), loadTopRankedShelf()]);
+    if (state.token && state.user?.role === 'Customer') await loadCart();
+    handleStorefrontReturnParams();
   } catch (err) {
     showToast('Không thể tải dữ liệu: ' + err.message, 'error');
+  }
+}
+
+async function loadTopRankedShelf() {
+  try {
+    const products = await apiFetch('/api/products/top-ranked?limit=4');
+    if (!products.length) return;
+    document.getElementById('topRankedGrid').innerHTML = products.map((p, index) => `
+      <article class="top-ranked-card">
+        <button class="top-ranked-image" type="button" onclick="openProductDetail(${p.id})" aria-label="Xem ${escapeHtml(p.name)}">
+          ${p.imageUrl ? `<img loading="lazy" src="${escapeHtml(p.imageUrl)}" alt="${escapeHtml(p.name)}" />` : '<span>Chưa có ảnh</span>'}
+          <span class="top-ranked-number">0${index + 1}</span>
+        </button>
+        <div class="top-ranked-info"><span>${escapeHtml(p.categoryName)} · ${escapeHtml(p.brandName || 'Đồ gia dụng')}</span>
+          <button type="button" onclick="openProductDetail(${p.id})">${escapeHtml(p.name)}</button>
+          <b>${fmtVnd(p.price)}</b><small>${p.score != null ? `Điểm kỹ thuật ${p.score.toFixed(1)}` : 'Xếp hạng sản phẩm'}</small>
+        </div>
+      </article>`).join('');
+    document.getElementById('topRankedSection').hidden = false;
+  } catch (err) { console.warn('Không tải được bảng xếp hạng:', err); }
+}
+
+async function loadDealShelf() {
+  const section = document.getElementById('dealSection');
+  const grid = document.getElementById('dealGrid');
+  try {
+    const res = await apiFetch('/api/products?page=1&pageSize=100&sortBy=sold');
+    const deals = (res.items || [])
+      .filter(p => p.originalPrice && p.price > 0 && p.originalPrice > p.price)
+      .sort((a, b) => (b.originalPrice - b.price) / b.originalPrice - (a.originalPrice - a.price) / a.originalPrice)
+      .slice(0, 4);
+    if (!deals.length) return;
+    grid.innerHTML = deals.map(p => {
+      const percent = Math.round((p.originalPrice - p.price) / p.originalPrice * 100);
+      return `<article class="deal-card">
+        <button class="deal-image" type="button" onclick="openProductDetail(${p.id})" aria-label="Xem ${escapeHtml(p.name)}">
+          ${p.imageUrl ? `<img loading="lazy" src="${escapeHtml(p.imageUrl)}" alt="${escapeHtml(p.name)}" onerror="this.hidden=true;this.nextElementSibling.hidden=false" /><span class="product-placeholder" hidden>Không tải được ảnh</span>` : '<span class="product-placeholder">Hình ảnh đang cập nhật</span>'}
+          <span class="discount-badge">-${percent}%</span>
+        </button>
+        <div class="deal-card-body"><span class="deal-brand">${escapeHtml(p.brandName || p.categoryName)}</span>
+          <button type="button" class="deal-title" onclick="openProductDetail(${p.id})">${escapeHtml(p.name)}</button>
+          <div class="deal-prices"><b>${fmtVnd(p.price)}</b><del>${fmtVnd(p.originalPrice)}</del></div>
+          <button class="btn btn-primary btn-sm" type="button" onclick="addToCart(${p.id})">Thêm vào giỏ</button>
+        </div>
+      </article>`;
+    }).join('');
+    section.hidden = false;
+  } catch (err) {
+    console.warn('Không tải được danh sách ưu đãi:', err);
   }
 }
 
@@ -106,26 +203,33 @@ function selectCategory(catId, btn) {
 function applyFilters(page = 1) {
   state.page = page;
   state.brandId = document.getElementById('brandFilter').value;
+  state.retailer = document.getElementById('retailerFilter').value.trim();
   state.minPrice = document.getElementById('minPrice').value;
   state.maxPrice = document.getElementById('maxPrice').value;
   state.sortBy = document.getElementById('sortBy').value;
+  state.featuredOnly = document.getElementById('featuredOnly').checked;
   state.search = document.getElementById('searchInput').value.trim();
-  loadProducts();
+  return loadProducts();
 }
 
 function resetFilters() {
   state.categoryId = null;
   state.brandId = '';
+  state.retailer = '';
   state.search = '';
   state.minPrice = '';
   state.maxPrice = '';
   state.sortBy = 'rank';
   document.getElementById('searchInput').value = '';
   document.getElementById('brandFilter').value = '';
+  document.getElementById('retailerFilter').value = '';
   document.getElementById('minPrice').value = '';
   document.getElementById('maxPrice').value = '';
   document.getElementById('sortBy').value = 'rank';
+  document.getElementById('featuredOnly').checked = false;
+  state.featuredOnly = false;
   document.querySelectorAll('.cat-pill').forEach((el, idx) => el.classList.toggle('active', idx === 0));
+  updateStoreSearchSubmit();
   loadProducts(1);
 }
 
@@ -139,15 +243,17 @@ async function loadProducts(pageOverride) {
   if (state.search) params.set('search', state.search);
   if (state.categoryId) params.set('categoryId', state.categoryId);
   if (state.brandId) params.set('brandId', state.brandId);
+  if (state.retailer) params.set('retailer', state.retailer);
   if (state.minPrice) params.set('minPrice', state.minPrice);
   if (state.maxPrice) params.set('maxPrice', state.maxPrice);
+  if (state.featuredOnly) params.set('featuredOnly', 'true');
 
   const grid = document.getElementById('productGrid');
   grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--text-muted)">Đang tải sản phẩm...</div>';
 
   try {
     const res = await apiFetch(`/api/products?${params.toString()}`);
-    if (!state.categoryId && !state.search && !state.brandId && !state.minPrice && !state.maxPrice) {
+    if (!state.categoryId && !state.search && !state.brandId && !state.retailer && !state.minPrice && !state.maxPrice && !state.featuredOnly) {
       document.getElementById('heroTotalProducts').textContent = res.totalCount.toLocaleString('vi-VN');
     }
     document.getElementById('resultSummary').textContent = `Hiển thị ${res.items.length} / ${res.totalCount.toLocaleString('vi-VN')} sản phẩm`;
@@ -160,33 +266,37 @@ async function loadProducts(pageOverride) {
 
     grid.innerHTML = res.items.map(p => {
       const inCompare = state.compareIds.includes(p.id);
+      const discountPercent = p.originalPrice > p.price
+        ? Math.round((p.originalPrice - p.price) / p.originalPrice * 100)
+        : 0;
       return `
         <article class="product-card">
-          <div class="product-thumb" onclick="openProductDetail(${p.id})">
-            ${p.imageUrl ? `<img src="${escapeHtml(p.imageUrl)}" alt="${escapeHtml(p.name)}" />` : `<span>${p.categoryIcon || '🏠'}</span>`}
+          <button type="button" class="product-thumb" onclick="openProductDetail(${p.id})" aria-label="Xem chi tiết ${escapeHtml(p.name)}">
+            ${p.imageUrl ? `<img loading="lazy" decoding="async" src="${escapeHtml(p.imageUrl)}" alt="${escapeHtml(p.name)}" onerror="this.hidden=true;this.nextElementSibling.hidden=false" /><span class="product-placeholder" hidden>Không tải được ảnh</span>` : `<span class="product-placeholder">Hình ảnh đang cập nhật</span>`}
             ${p.rank ? `<span class="rank-badge ${p.rank <= 3 ? 'top3' : ''}">Hạng #${p.rank}</span>` : ''}
             ${p.score ? `<span class="score-badge">★ ${p.score.toFixed(1)}đ</span>` : ''}
-          </div>
+          </button>
           <div class="product-body">
             <div class="product-meta">
               <span>${escapeHtml(p.categoryName)}</span>
-              <strong>${escapeHtml(p.brandName || '')}</strong>
+              <strong>${p.isFeatured ? '<span class="featured-tag">Nổi bật</span>' : escapeHtml(p.brandName || '')}</strong>
             </div>
-            <div class="product-title" onclick="openProductDetail(${p.id})">${escapeHtml(p.name)}</div>
+            <button type="button" class="product-title" onclick="openProductDetail(${p.id})">${escapeHtml(p.name)}</button>
             <div class="spec-chips">
               ${(p.highlightSpecs || []).slice(0, 3).map(s => `<span class="spec-chip">${escapeHtml(s.fieldName)}: <b>${escapeHtml(s.value)}</b></span>`).join('')}
             </div>
             <div class="price-row">
               <span class="price-current">${fmtVnd(p.price)}</span>
               ${p.originalPrice && p.originalPrice > p.price ? `<span class="price-old">${fmtVnd(p.originalPrice)}</span>` : ''}
+              ${discountPercent ? `<span class="discount-badge">-${discountPercent}%</span>` : ''}
             </div>
             <div class="product-substats">
               <span>${p.ppScore ? `P/P: <b>${p.ppScore.toFixed(2)}</b>` : ''}</span>
               <span>Đã bán: ${p.soldUnits.toLocaleString('vi-VN')}</span>
             </div>
             <div class="product-actions">
-              <button class="btn btn-primary btn-sm" onclick="addToCart(${p.id})">🛒 Thêm giỏ</button>
-              <button class="btn ${inCompare ? 'btn-secondary' : 'btn-outline'} btn-sm" onclick="toggleCompare(${p.id})">${inCompare ? '✓ Đã chọn' : '⚖️ So sánh'}</button>
+              <button class="btn btn-primary btn-sm" onclick="addToCart(${p.id})">Thêm giỏ</button>
+              <button class="btn ${inCompare ? 'btn-secondary' : 'btn-outline'} btn-sm" data-compare-id="${p.id}" onclick="toggleCompare(${p.id})">${inCompare ? 'Đã chọn' : 'So sánh'}</button>
             </div>
           </div>
         </article>`;
@@ -218,6 +328,7 @@ async function openProductDetail(id) {
   try {
     const p = await apiFetch(`/api/products/${id}`);
     document.getElementById('detailTitle').textContent = p.name;
+    const inCompare = state.compareIds.includes(p.id);
 
     const groupedSpecs = {};
     (p.specs || []).forEach(s => {
@@ -229,7 +340,7 @@ async function openProductDetail(id) {
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:20px;flex-wrap:wrap">
         <div style="flex:1;min-width:260px">
           <div style="color:var(--text-muted);font-size:0.88rem;margin-bottom:6px">
-            ${p.categoryIcon} ${escapeHtml(p.categoryName)} • Thương hiệu: <b>${escapeHtml(p.brandName || 'N/A')}</b> • SKU: <code>${escapeHtml(p.sku)}</code>
+            ${p.categoryIcon} ${escapeHtml(p.categoryName)} • Thương hiệu: <b>${escapeHtml(p.brandName || 'N/A')}</b> ${p.retailer ? `• Nguồn: ${escapeHtml(p.retailer)}` : ''} • SKU: <code>${escapeHtml(p.sku)}</code>
           </div>
           <div style="display:flex;align-items:baseline;gap:12px;margin:10px 0">
             <span style="font-size:1.75rem;font-weight:800;color:var(--primary)">${fmtVnd(p.price)}</span>
@@ -238,7 +349,7 @@ async function openProductDetail(id) {
           <p style="color:#334155;font-size:0.93rem;margin-bottom:14px">${escapeHtml(p.description || '')}</p>
           <div style="display:flex;gap:10px;flex-wrap:wrap">
             <button class="btn btn-primary" onclick="addToCart(${p.id})">🛒 Thêm vào giỏ hàng</button>
-            <button class="btn btn-outline" onclick="toggleCompare(${p.id})">⚖️ Thêm so sánh</button>
+            <button class="btn ${inCompare ? 'btn-secondary' : 'btn-outline'} compare-detail-toggle" data-compare-id="${p.id}" onclick="toggleCompare(${p.id})">${inCompare ? '✓ Đã chọn' : '⚖️ Thêm so sánh'}</button>
             ${p.retailerUrl ? `<a class="btn btn-soft" href="${escapeHtml(p.retailerUrl)}" target="_blank">🔗 Nguồn (${escapeHtml(p.retailer || 'Đại lý')})</a>` : ''}
           </div>
         </div>
@@ -325,7 +436,16 @@ function toggleCompare(id) {
   }
   localStorage.setItem('ptit_compare', JSON.stringify(state.compareIds));
   document.getElementById('compareCount').textContent = state.compareIds.length;
-  loadProducts();
+  const selected = state.compareIds.includes(id);
+  document.querySelectorAll(`[data-compare-id="${id}"]`).forEach(button => {
+    const isDetailButton = button.classList.contains('compare-detail-toggle');
+    button.classList.toggle('btn-secondary', selected);
+    button.classList.toggle('btn-outline', !selected);
+    button.textContent = selected
+      ? (isDetailButton ? '✓ Đã chọn' : 'Đã chọn')
+      : (isDetailButton ? '⚖️ Thêm so sánh' : 'So sánh');
+  });
+  revealHeaderAfterShoppingAction();
 }
 
 async function openCompareModal() {
@@ -384,8 +504,15 @@ async function loadCart() {
   } catch (err) { /* ignore */ }
 }
 
-function updateCartBadge() {
-  document.getElementById('cartCount').textContent = state.cart.totalItems || 0;
+function updateCartBadge(animate = false) {
+  const badge = document.getElementById('cartCount');
+  badge.textContent = state.cart.totalItems || 0;
+  if (animate) {
+    badge.classList.remove('cart-count-pop');
+    void badge.offsetWidth;
+    badge.classList.add('cart-count-pop');
+    setTimeout(() => badge.classList.remove('cart-count-pop'), 500);
+  }
 }
 
 async function addToCart(productId) {
@@ -398,8 +525,10 @@ async function addToCart(productId) {
       method: 'POST',
       body: JSON.stringify({ productId, quantity: 1 })
     });
-    updateCartBadge();
-    showToast('Đã thêm sản phẩm vào giỏ hàng!', 'success');
+    updateCartBadge(true);
+    revealHeaderAfterShoppingAction();
+    const addedItem = state.cart.items?.find(item => Number(item.productId) === Number(productId));
+    showCartAddedToast(addedItem?.productName, openCart);
   } catch (err) {
     showToast(err.message, 'error');
   }
@@ -417,7 +546,9 @@ function closeCart() {
 
 function renderCartDrawer() {
   const body = document.getElementById('cartBody');
+  const clearButton = document.getElementById('btnClearCart');
   document.getElementById('cartTotal').textContent = fmtVnd(state.cart.totalAmount || 0);
+  clearButton.style.display = state.cart.items?.length ? 'inline-flex' : 'none';
   if (!state.cart.items || state.cart.items.length === 0) {
     body.innerHTML = '<p style="text-align:center;color:var(--text-muted);padding:40px">Giỏ hàng của bạn đang trống.</p>';
     return;
@@ -452,6 +583,18 @@ async function removeCartItem(itemId) {
     state.cart = await apiFetch(`/api/cart/items/${itemId}`, { method: 'DELETE' });
     updateCartBadge();
     renderCartDrawer();
+  } catch (err) { showToast(err.message, 'error'); }
+}
+
+async function clearCart() {
+  if (!state.cart.items?.length) return;
+  if (!confirm('Bạn muốn xóa tất cả sản phẩm khỏi giỏ hàng?')) return;
+  try {
+    await apiFetch('/api/cart', { method: 'DELETE' });
+    state.cart = { items: [], totalItems: 0, totalAmount: 0 };
+    updateCartBadge();
+    renderCartDrawer();
+    showToast('Đã xóa toàn bộ giỏ hàng.');
   } catch (err) { showToast(err.message, 'error'); }
 }
 
@@ -504,7 +647,8 @@ async function openMyOrders() {
         <div style="font-size:0.84rem;color:var(--text-muted);margin-bottom:8px">
           Ngày đặt: ${new Date(o.createdAt).toLocaleString('vi-VN')} • Thanh toán: ${escapeHtml(o.paymentMethod)}
         </div>
-        ${o.items.map(i => `<div style="display:flex;justify-content:space-between;font-size:0.88rem;padding:4px 0"><span>${escapeHtml(i.productName)} × ${i.quantity}</span><b>${fmtVnd(i.subtotal)}</b></div>`).join('')}
+        <div id="order-detail-${o.id}" class="order-detail-content" hidden></div>
+        <button class="btn btn-outline btn-sm" onclick="loadOrderDetail(${o.id})">Xem chi tiết đơn</button>
         <div style="text-align:right;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-weight:800;color:var(--primary)">
           Tổng: ${fmtVnd(o.totalAmount)}
         </div>
@@ -512,8 +656,63 @@ async function openMyOrders() {
   } catch (err) { body.innerHTML = `<p style="color:var(--danger)">${escapeHtml(err.message)}</p>`; }
 }
 
+async function loadOrderDetail(orderId) {
+  const target = document.getElementById(`order-detail-${orderId}`);
+  target.hidden = false;
+  target.innerHTML = '<p>Đang tải chi tiết…</p>';
+  try {
+    const o = await apiFetch(`/api/orders/${orderId}`);
+    target.innerHTML = `
+      <div class="order-detail-meta"><span><b>Người nhận:</b> ${escapeHtml(o.customerName)} · ${escapeHtml(o.customerPhone)}</span>
+        <span><b>Địa chỉ:</b> ${escapeHtml(o.shippingAddress)}</span>
+        <span><b>Thanh toán:</b> ${escapeHtml(o.paymentMethod)}</span>
+        ${o.note ? `<span><b>Ghi chú:</b> ${escapeHtml(o.note)}</span>` : ''}</div>
+      ${o.items.map(i => `<div class="order-detail-item"><span>${escapeHtml(i.productName)} × ${i.quantity}<small>SKU ${escapeHtml(i.productSku)}</small></span><b>${fmtVnd(i.subtotal)}</b></div>`).join('')}`;
+  } catch (err) { target.innerHTML = `<p class="order-detail-error">${escapeHtml(err.message)}</p>`; }
+}
+
 function openModal(id) { document.getElementById(id).classList.add('open'); }
 function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+async function openProfile() {
+  openModal('profileModal');
+  try {
+    const user = await apiFetch('/api/auth/me');
+    state.user = user;
+    localStorage.setItem('ptit_user', JSON.stringify(user));
+    updateAuthUI();
+    document.getElementById('profileFullName').value = user.fullName || '';
+    document.getElementById('profilePhone').value = user.phone || '';
+    document.getElementById('profileAddress').value = user.address || '';
+  } catch (err) { showToast(err.message, 'error'); }
+}
+
+async function saveProfile(e) {
+  e.preventDefault();
+  try {
+    const user = await apiFetch('/api/auth/profile', { method: 'PUT', body: JSON.stringify({
+      fullName: document.getElementById('profileFullName').value.trim(),
+      phone: document.getElementById('profilePhone').value.trim() || null,
+      address: document.getElementById('profileAddress').value.trim() || null
+    }) });
+    state.user = user;
+    localStorage.setItem('ptit_user', JSON.stringify(user));
+    updateAuthUI();
+    showToast('Đã cập nhật thông tin tài khoản.', 'success');
+  } catch (err) { showToast(err.message, 'error'); }
+}
+
+async function changePassword(e) {
+  e.preventDefault();
+  try {
+    await apiFetch('/api/auth/change-password', { method: 'PUT', body: JSON.stringify({
+      currentPassword: document.getElementById('currentPassword').value,
+      newPassword: document.getElementById('newPassword').value
+    }) });
+    e.target.reset();
+    showToast('Đổi mật khẩu thành công.', 'success');
+  } catch (err) { showToast(err.message, 'error'); }
+}
 
 function openAuthModal() { openModal('authModal'); }
 function switchAuthTab(tab) {
@@ -541,6 +740,10 @@ async function handleLogin(e) {
     state.user = res.user;
     localStorage.setItem('ptit_token', res.token);
     localStorage.setItem('ptit_user', JSON.stringify(res.user));
+    if (res.user.role === 'Admin') {
+      window.location.replace('/admin.html');
+      return;
+    }
     closeModal('authModal');
     updateAuthUI();
     await loadCart();
@@ -567,14 +770,83 @@ async function handleRegister(e) {
     localStorage.setItem('ptit_user', JSON.stringify(res.user));
     closeModal('authModal');
     updateAuthUI();
+    await loadCart();
     showToast('Đăng ký thành công!', 'success');
   } catch (err) { showToast(err.message, 'error'); }
 }
 
-document.getElementById('searchForm').addEventListener('submit', e => {
+const storeSearchInput = document.getElementById('searchInput');
+const storeSearchSubmit = document.getElementById('searchSubmitButton');
+function updateStoreSearchSubmit() {
+  const canSearch = Boolean(storeSearchInput.value.trim());
+  storeSearchSubmit.disabled = !canSearch;
+  storeSearchSubmit.setAttribute('aria-disabled', String(!canSearch));
+}
+storeSearchInput.addEventListener('input', updateStoreSearchSubmit);
+storeSearchInput.addEventListener('search', updateStoreSearchSubmit);
+updateStoreSearchSubmit();
+
+document.getElementById('searchForm').addEventListener('submit', async e => {
   e.preventDefault();
-  applyFilters(1);
+  const query = storeSearchInput.value.trim();
+  if (!query) return;
+  window.location.href = `/search.html?q=${encodeURIComponent(query)}`;
 });
+
+function handleStorefrontReturnParams() {
+  const params = new URLSearchParams(window.location.search);
+  const productId = Number(params.get('productId')) || 0;
+  const openAuth = params.has('auth');
+  const openCartDrawer = params.has('cart');
+  const openCompare = params.has('compare');
+  if (!productId && !openAuth && !openCartDrawer && !openCompare) return;
+  window.history.replaceState(null, '', window.location.pathname);
+  if (openAuth) openAuthModal();
+  else if (openCartDrawer) openCart();
+  else if (openCompare) openCompareModal();
+  else if (productId) openProductDetail(productId);
+}
+
+document.addEventListener('click', e => {
+  const menu = document.getElementById('accountMenu');
+  if (!menu.contains(e.target)) closeAccountMenu();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeAccountMenu();
+});
+
+let lastHeaderScrollY = window.scrollY;
+let headerScrollDirection = 0;
+let headerScrollDistance = 0;
+function revealHeaderAfterShoppingAction() {
+  document.body.classList.remove('header-hidden');
+  lastHeaderScrollY = Math.max(0, window.scrollY);
+  headerScrollDirection = 0;
+  headerScrollDistance = 0;
+}
+
+window.addEventListener('scroll', () => {
+  const currentY = Math.max(0, window.scrollY);
+  const delta = currentY - lastHeaderScrollY;
+  lastHeaderScrollY = currentY;
+  if (currentY <= 80) {
+    document.body.classList.remove('header-hidden');
+    headerScrollDistance = 0;
+    headerScrollDirection = 0;
+    return;
+  }
+  if (Math.abs(delta) < 1) return;
+  const direction = Math.sign(delta);
+  if (direction !== headerScrollDirection) {
+    headerScrollDirection = direction;
+    headerScrollDistance = 0;
+  }
+  headerScrollDistance += Math.abs(delta);
+  if (headerScrollDistance >= 8) {
+    document.body.classList.toggle('header-hidden', direction > 0);
+    headerScrollDistance = 0;
+  }
+}, { passive: true });
 
 updateAuthUI();
 loadInitialData();
