@@ -8,12 +8,10 @@
 </head>
 <body>
   <!-- Admin Login Gate -->
-  <div id="adminLoginGate" class="admin-login-gate" style="display:none">
-    <div class="card admin-login-card">
-      <a class="admin-login-brand" href="/" aria-label="PTIT Home"><span class="brand-mark">P</span><span>PTIT <b>HOME</b></span></a>
-      <p class="admin-eyebrow">KHU VỰC QUẢN TRỊ</p>
-      <h2 class="admin-login-title">Đăng nhập quản trị</h2>
-      <p class="admin-login-description">Đăng nhập bằng tài khoản Admin để quản lý sản phẩm, danh mục, đơn hàng.</p>
+  <div id="adminLoginGate" style="min-height:100vh;display:none;align-items:center;justify-content:center;padding:20px;background:linear-gradient(135deg,#0f172a,#881337)">
+    <div class="card" style="max-width:420px;width:100%">
+      <h2 style="margin-bottom:6px;color:var(--primary)">⚙️ Quản Trị PTIT Shop</h2>
+      <p style="font-size:0.88rem;color:var(--text-muted);margin-bottom:16px">Đăng nhập bằng tài khoản Admin để quản lý sản phẩm, danh mục, đơn hàng.</p>
       <form onsubmit="adminLogin(event)">
         <div class="form-group">
           <label>Tài khoản Admin</label>
@@ -23,24 +21,28 @@
           <label>Mật khẩu</label>
           <input class="form-control" type="password" id="admPass" value="Admin@123" required />
         </div>
-        <button class="btn btn-primary admin-full-button" type="submit">Đăng nhập Quản trị</button>
+        <button class="btn btn-primary" style="width:100%" type="submit">Đăng nhập Quản trị</button>
       </form>
+      <div style="margin-top:14px;text-align:center">
+        <a href="/" style="font-size:0.86rem;color:var(--accent)">← Quay về trang bán hàng</a>
+      </div>
     </div>
   </div>
 
   <!-- Admin Dashboard Layout -->
   <div id="adminApp" class="admin-layout" style="display:none">
     <aside class="admin-sidebar">
-      <a class="logo admin-brand" href="/" aria-label="PTIT Home"><span class="brand-mark">P</span><span>PTIT <b>HOME</b><small>QUẢN TRỊ HỆ THỐNG</small></span></a>
-      <p class="admin-nav-caption">QUẢN LÝ CỬA HÀNG</p>
-      <button class="admin-nav-btn active" onclick="switchSection('dashboard', this)"><span class="admin-nav-icon">01</span>Tổng quan</button>
-      <button class="admin-nav-btn" onclick="switchSection('products', this)"><span class="admin-nav-icon">02</span>Sản phẩm</button>
-      <button class="admin-nav-btn" onclick="switchSection('categories', this)"><span class="admin-nav-icon">03</span>Danh mục</button>
-      <button class="admin-nav-btn" onclick="switchSection('brands', this)"><span class="admin-nav-icon">04</span>Thương hiệu</button>
-      <button class="admin-nav-btn" onclick="switchSection('orders', this)"><span class="admin-nav-icon">05</span>Đơn hàng</button>
-      <button class="admin-nav-btn" onclick="switchSection('users', this)"><span class="admin-nav-icon">06</span>Tài khoản</button>
+      <div class="logo">🏠 PTIT Shop Admin</div>
+      <button class="admin-nav-btn active" onclick="switchSection('dashboard', this)">📊 Tổng quan</button>
+      <button class="admin-nav-btn" onclick="switchSection('products', this)">📦 Quản lý Sản phẩm</button>
+      <button class="admin-nav-btn" onclick="switchSection('categories', this)">🗂️ Danh mục</button>
+      <button class="admin-nav-btn" onclick="switchSection('brands', this)">🏷️ Thương hiệu</button>
+      <button class="admin-nav-btn" onclick="switchSection('orders', this)">🧾 Đơn hàng</button>
+      <button class="admin-nav-btn" onclick="switchSection('users', this)">👥 Tài khoản</button>
       <div style="margin-top:auto;padding-top:16px;border-top:1px solid rgba(255,255,255,0.1);display:flex;flex-direction:column;gap:8px">
-        <button class="btn btn-danger btn-sm admin-logout" onclick="adminLogout()">Đăng xuất</button>
+        <a href="/" class="btn btn-outline btn-sm" style="background:rgba(255,255,255,0.1);color:#fff;border:none">🛍️ Xem Website</a>
+        <a href="/swagger" target="_blank" class="btn btn-outline btn-sm" style="background:rgba(255,255,255,0.1);color:#fff;border:none">📘 Swagger API</a>
+        <button class="btn btn-danger btn-sm" onclick="adminLogout()">Đăng xuất</button>
       </div>
     </aside>
 
@@ -49,7 +51,7 @@
       <section id="sec-dashboard">
         <h1 style="margin-bottom:16px">Tổng quan hệ thống</h1>
         <div class="stat-cards" id="statCards"></div>
-        <div class="admin-dashboard-panels">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:18px">
           <div class="card">
             <h3 style="margin-bottom:12px">Top danh mục nhiều sản phẩm</h3>
             <table class="data-table" id="catBreakdownTable"></table>

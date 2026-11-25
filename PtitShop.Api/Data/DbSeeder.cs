@@ -53,6 +53,11 @@ public class DbSeeder
 
     public async Task<ImportResult> ImportFromJsonAsync(string jsonFilePath, bool skipIfProductsExist = true)
     {
+        if (skipIfProductsExist && await _db.Products.AnyAsync())
+        {
+            return new ImportResult(0, 0, 0, "Dữ liệu sản phẩm đã tồn tại trong database.");
+        }
+
         if (!File.Exists(jsonFilePath))
         {
             _logger.LogWarning("Seed JSON file not found at {Path}", jsonFilePath);
@@ -67,36 +72,6 @@ public class DbSeeder
         if (doc.RootElement.ValueKind != JsonValueKind.Array)
         {
             return new ImportResult(0, 0, 0, "File JSON không đúng định dạng mảng sản phẩm.");
-        }
-
-        if (skipIfProductsExist && await _db.Products.AnyAsync())
-        {
-            var existingProducts = await _db.Products.ToDictionaryAsync(p => p.Sku, StringComparer.OrdinalIgnoreCase);
-            int imagesUpdated = 0;
-
-            foreach (var item in doc.RootElement.EnumerateArray())
-            {
-                var productName = GetString(item, "product_name") ?? GetString(item, "detail_name");
-                if (string.IsNullOrWhiteSpace(productName)) continue;
-
-                var sku = GetString(item, "published_sku") ?? GetString(item, "rank_anchor") ?? SlugHelper.ToSlug(productName);
-                if (sku.Length > 195) sku = sku[..195];
-
-                var imageUrl = GetImageUrl(item);
-                if (string.IsNullOrWhiteSpace(imageUrl) || !existingProducts.TryGetValue(sku, out var product)) continue;
-                if (!string.IsNullOrWhiteSpace(product.ImageUrl)) continue;
-
-                product.ImageUrl = Truncate(imageUrl, 500);
-                imagesUpdated++;
-            }
-
-            if (imagesUpdated > 0)
-                await _db.SaveChangesAsync();
-
-            var message = imagesUpdated > 0
-                ? $"Đã cập nhật ảnh cho {imagesUpdated} sản phẩm hiện có; không nhập lại sản phẩm."
-                : "Dữ liệu sản phẩm đã tồn tại trong database.";
-            return new ImportResult(0, 0, 0, message);
         }
 
         var existingCategories = await _db.Categories.ToDictionaryAsync(c => c.Slug, StringComparer.OrdinalIgnoreCase);
@@ -205,7 +180,6 @@ public class DbSeeder
                 Retailer = GetString(item, "retailer"),
                 RetailerUrl = Truncate(GetString(item, "retailer_url"), 495),
                 SourceUrl = Truncate(GetString(item, "product_url"), 495),
-                ImageUrl = Truncate(GetImageUrl(item), 500),
                 Description = description,
                 IsActive = true,
                 IsFeatured = rank is <= 3 && score >= 65,
@@ -327,32 +301,6 @@ public class DbSeeder
     {
         if (!el.TryGetProperty(prop, out var val)) return null;
         return val.ValueKind == JsonValueKind.String ? val.GetString()?.Trim() : null;
-    }
-
-    private static string? GetImageUrl(JsonElement item)
-    {
-        var imageUrl = GetString(item, "image_url");
-        if (!string.IsNullOrWhiteSpace(imageUrl)) return imageUrl;
-
-        if (item.TryGetProperty("image_urls", out var imageUrls) && imageUrls.ValueKind == JsonValueKind.Array)
-        {
-            foreach (var value in imageUrls.EnumerateArray())
-            {
-                if (value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(value.GetString()))
-                    return value.GetString()!.Trim();
-            }
-        }
-
-        if (item.TryGetProperty("images", out var images) && images.ValueKind == JsonValueKind.Array)
-        {
-            foreach (var image in images.EnumerateArray())
-            {
-                var url = GetString(image, "url");
-                if (!string.IsNullOrWhiteSpace(url)) return url;
-            }
-        }
-
-        return null;
     }
 
     private static int? GetInt(JsonElement el, string prop)

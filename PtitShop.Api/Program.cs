@@ -1,17 +1,25 @@
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using PtitShop.Api.Data;
 using PtitShop.Api.Services;
+
+var frontendRoot = new[]
+    {
+        Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "..", "PtitShop.Web")),
+        Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "PtitShop.Web"))
+    }
+    .FirstOrDefault(Directory.Exists);
 
 var builder = WebApplication.CreateBuilder(args);
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
 
-var serverVersion = ServerVersion.AutoDetect(connectionString);
+var serverVersion = new MariaDbServerVersion(new Version(12, 1, 2));
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseMySql(connectionString, serverVersion, mySqlOptions =>
@@ -84,6 +92,9 @@ builder.Services.AddSwaggerGen(c =>
 });
 
 var app = builder.Build();
+var frontendFileProvider = frontendRoot is null
+    ? app.Environment.WebRootFileProvider
+    : new PhysicalFileProvider(frontendRoot);
 
 // Auto-apply EF Core migrations & seed Admin + JSON products on startup
 using (var scope = app.Services.CreateScope())
@@ -123,8 +134,8 @@ app.UseSwaggerUI(c =>
 });
 
 app.UseCors("AllowAll");
-app.UseDefaultFiles();
-app.UseStaticFiles();
+app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = frontendFileProvider });
+app.UseStaticFiles(new StaticFileOptions { FileProvider = frontendFileProvider });
 
 app.UseAuthentication();
 app.UseAuthorization();
