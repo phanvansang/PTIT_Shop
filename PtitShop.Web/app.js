@@ -1,19 +1,4 @@
-const state = {
-  page: 1,
-  pageSize: 20,
-  categoryId: null,
-  brandId: '',
-  retailer: '',
-  search: '',
-  minPrice: '',
-  maxPrice: '',
-  sortBy: 'rank',
-  featuredOnly: false,
-  token: localStorage.getItem('ptit_token') || null,
-  user: JSON.parse(localStorage.getItem('ptit_user') || 'null'),
-  compareIds: JSON.parse(localStorage.getItem('ptit_compare') || '[]'),
-  cart: { items: [], totalItems: 0, totalAmount: 0 }
-};
+const state = window.PtitShopModels.store;
 
 function fmtVnd(amount) {
   if (!amount && amount !== 0) return 'Liên hệ';
@@ -26,69 +11,19 @@ function escapeHtml(str) {
 }
 
 function showToast(msg, type = '') {
-  const c = document.getElementById('toast-container');
-  const el = document.createElement('div');
-  el.className = `toast ${type}`;
-  el.textContent = msg;
-  c.appendChild(el);
-  setTimeout(() => el.remove(), 3200);
+  window.PtitShopViews.showToast(msg, type);
 }
 
 function showCartAddedToast(productName, onViewCart) {
-  const toast = document.createElement('div');
-  toast.className = 'toast toast-cart-added';
-  toast.setAttribute('role', 'status');
-  toast.setAttribute('aria-live', 'polite');
-  const icon = document.createElement('span');
-  icon.className = 'toast-cart-icon';
-  icon.setAttribute('aria-hidden', 'true');
-  icon.textContent = '✓';
-  const copy = document.createElement('div');
-  copy.className = 'toast-cart-copy';
-  const title = document.createElement('strong');
-  title.textContent = 'Đã thêm vào giỏ hàng';
-  const name = document.createElement('span');
-  name.textContent = productName || 'Sản phẩm';
-  const action = document.createElement('button');
-  action.className = 'toast-cart-action';
-  action.type = 'button';
-  action.textContent = 'Xem giỏ hàng';
-  action.addEventListener('click', () => { toast.remove(); onViewCart(); });
-  copy.append(title, name);
-  toast.append(icon, copy, action);
-  document.getElementById('toast-container').appendChild(toast);
-  setTimeout(() => toast.remove(), 3200);
+  window.PtitShopViews.showCartAddedToast(productName, onViewCart);
 }
 
 async function apiFetch(url, options = {}) {
-  const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
-  if (state.token) headers['Authorization'] = `Bearer ${state.token}`;
-  const res = await fetch(url, { ...options, headers });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.message || `Lỗi ${res.status}`);
-  return data;
+  return window.PtitShopServices.request(url, options, state.token);
 }
 
 function updateAuthUI() {
-  const isAdmin = state.user?.role === 'Admin';
-  const isCustomer = !!state.user && !isAdmin;
-  const loggedIn = !!state.user;
-  const trigger = document.getElementById('accountMenuTrigger');
-  const identity = document.getElementById('accountMenuIdentity');
-
-  document.getElementById('btnCompare').style.display = isAdmin ? 'none' : 'inline-flex';
-  document.getElementById('btnCart').style.display = isAdmin ? 'none' : 'inline-flex';
-  trigger.setAttribute('aria-label', loggedIn ? `Tài khoản ${state.user.fullName}` : 'Mở menu tài khoản');
-  identity.innerHTML = loggedIn
-    ? `<strong>${isAdmin ? 'Quản trị viên' : escapeHtml(state.user.fullName)}</strong><small>${escapeHtml(state.user.email || (isAdmin ? 'Admin' : 'Tài khoản khách hàng'))}</small>`
-    : '<strong>Chào mừng bạn</strong><small>Đăng nhập để quản lý tài khoản và đơn hàng</small>';
-  document.getElementById('accountProfileItem').hidden = !loggedIn;
-  document.getElementById('accountOrdersItem').hidden = !isCustomer;
-  document.getElementById('accountAdminItem').hidden = !isAdmin;
-  document.getElementById('accountLoginItem').hidden = loggedIn;
-  document.getElementById('accountMenuDivider').hidden = !loggedIn;
-  document.getElementById('accountLogoutItem').hidden = !loggedIn;
-  document.getElementById('compareCount').textContent = state.compareIds.length;
+  window.PtitShopViews.store.updateAuth(state, escapeHtml);
 }
 
 function toggleAccountMenu() {
@@ -253,81 +188,22 @@ async function loadProducts(pageOverride) {
 
   try {
     const res = await apiFetch(`/api/products?${params.toString()}`);
-    if (!state.categoryId && !state.search && !state.brandId && !state.retailer && !state.minPrice && !state.maxPrice && !state.featuredOnly) {
-      document.getElementById('heroTotalProducts').textContent = res.totalCount.toLocaleString('vi-VN');
-    }
-    document.getElementById('resultSummary').textContent = `Hiển thị ${res.items.length} / ${res.totalCount.toLocaleString('vi-VN')} sản phẩm`;
-
-    if (res.items.length === 0) {
-      grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:48px;color:var(--text-muted)">Không tìm thấy sản phẩm nào phù hợp.</div>';
-      document.getElementById('pagination').innerHTML = '';
-      return;
-    }
-
-    grid.innerHTML = res.items.map(p => {
-      const inCompare = state.compareIds.includes(p.id);
-      const discountPercent = p.originalPrice > p.price
-        ? Math.round((p.originalPrice - p.price) / p.originalPrice * 100)
-        : 0;
-      return `
-        <article class="product-card">
-          <button type="button" class="product-thumb" onclick="openProductDetail(${p.id})" aria-label="Xem chi tiết ${escapeHtml(p.name)}">
-            ${p.imageUrl ? `<img loading="lazy" decoding="async" src="${escapeHtml(p.imageUrl)}" alt="${escapeHtml(p.name)}" onerror="this.hidden=true;this.nextElementSibling.hidden=false" /><span class="product-placeholder" hidden>Không tải được ảnh</span>` : `<span class="product-placeholder">Hình ảnh đang cập nhật</span>`}
-            ${p.rank ? `<span class="rank-badge ${p.rank <= 3 ? 'top3' : ''}">Hạng #${p.rank}</span>` : ''}
-            ${p.score ? `<span class="score-badge">★ ${p.score.toFixed(1)}đ</span>` : ''}
-          </button>
-          <div class="product-body">
-            <div class="product-meta">
-              <span>${escapeHtml(p.categoryName)}</span>
-              <strong>${p.isFeatured ? '<span class="featured-tag">Nổi bật</span>' : escapeHtml(p.brandName || '')}</strong>
-            </div>
-            <button type="button" class="product-title" onclick="openProductDetail(${p.id})">${escapeHtml(p.name)}</button>
-            <div class="spec-chips">
-              ${(p.highlightSpecs || []).slice(0, 3).map(s => `<span class="spec-chip">${escapeHtml(s.fieldName)}: <b>${escapeHtml(s.value)}</b></span>`).join('')}
-            </div>
-            <div class="price-row">
-              <span class="price-current">${fmtVnd(p.price)}</span>
-              ${p.originalPrice && p.originalPrice > p.price ? `<span class="price-old">${fmtVnd(p.originalPrice)}</span>` : ''}
-              ${discountPercent ? `<span class="discount-badge">-${discountPercent}%</span>` : ''}
-            </div>
-            <div class="product-substats">
-              <span>${p.ppScore ? `P/P: <b>${p.ppScore.toFixed(2)}</b>` : ''}</span>
-              <span>Đã bán: ${p.soldUnits.toLocaleString('vi-VN')}</span>
-            </div>
-            <div class="product-actions">
-              <button class="btn btn-primary btn-sm" onclick="addToCart(${p.id})">Thêm giỏ</button>
-              <button class="btn ${inCompare ? 'btn-secondary' : 'btn-outline'} btn-sm" data-compare-id="${p.id}" onclick="toggleCompare(${p.id})">${inCompare ? 'Đã chọn' : 'So sánh'}</button>
-            </div>
-          </div>
-        </article>`;
-    }).join('');
-
-    renderPagination(res.page, res.totalPages);
+    window.PtitShopViews.store.renderProducts(res, state, fmtVnd, escapeHtml);
   } catch (err) {
     grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:var(--danger);padding:32px">${escapeHtml(err.message)}</div>`;
   }
 }
 
 function renderPagination(current, total) {
-  const el = document.getElementById('pagination');
-  if (total <= 1) { el.innerHTML = ''; return; }
-  let html = `<button class="btn btn-outline btn-sm" ${current <= 1 ? 'disabled' : ''} onclick="loadProducts(${current - 1})">← Trước</button>`;
-  const start = Math.max(1, current - 2);
-  const end = Math.min(total, current + 2);
-  for (let i = start; i <= end; i++) {
-    html += `<button class="btn ${i === current ? 'btn-primary' : 'btn-outline'} btn-sm" onclick="loadProducts(${i})">${i}</button>`;
-  }
-  html += `<button class="btn btn-outline btn-sm" ${current >= total ? 'disabled' : ''} onclick="loadProducts(${current + 1})">Sau →</button>`;
-  el.innerHTML = html;
+  window.PtitShopViews.store.renderPagination(current, total);
 }
 
 async function openProductDetail(id) {
   openModal('detailModal');
-  const body = document.getElementById('detailBody');
-  body.innerHTML = '<div style="text-align:center;padding:30px">Đang tải chi tiết sản phẩm...</div>';
+  const view = window.PtitShopViews.store;
+  view.setProductDetailMessage('', escapeHtml);
   try {
     const p = await apiFetch(`/api/products/${id}`);
-    document.getElementById('detailTitle').textContent = p.name;
     const inCompare = state.compareIds.includes(p.id);
 
     const groupedSpecs = {};
@@ -336,73 +212,9 @@ async function openProductDetail(id) {
       groupedSpecs[s.sectionName].push(s);
     });
 
-    body.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:20px;flex-wrap:wrap">
-        <div style="flex:1;min-width:260px">
-          <div style="color:var(--text-muted);font-size:0.88rem;margin-bottom:6px">
-            ${p.categoryIcon} ${escapeHtml(p.categoryName)} • Thương hiệu: <b>${escapeHtml(p.brandName || 'N/A')}</b> ${p.retailer ? `• Nguồn: ${escapeHtml(p.retailer)}` : ''} • SKU: <code>${escapeHtml(p.sku)}</code>
-          </div>
-          <div style="display:flex;align-items:baseline;gap:12px;margin:10px 0">
-            <span style="font-size:1.75rem;font-weight:800;color:var(--primary)">${fmtVnd(p.price)}</span>
-            ${p.originalPrice && p.originalPrice > p.price ? `<span class="price-old">${fmtVnd(p.originalPrice)}</span>` : ''}
-          </div>
-          <p style="color:#334155;font-size:0.93rem;margin-bottom:14px">${escapeHtml(p.description || '')}</p>
-          <div style="display:flex;gap:10px;flex-wrap:wrap">
-            <button class="btn btn-primary" onclick="addToCart(${p.id})">🛒 Thêm vào giỏ hàng</button>
-            <button class="btn ${inCompare ? 'btn-secondary' : 'btn-outline'} compare-detail-toggle" data-compare-id="${p.id}" onclick="toggleCompare(${p.id})">${inCompare ? '✓ Đã chọn' : '⚖️ Thêm so sánh'}</button>
-            ${p.retailerUrl ? `<a class="btn btn-soft" href="${escapeHtml(p.retailerUrl)}" target="_blank">🔗 Nguồn (${escapeHtml(p.retailer || 'Đại lý')})</a>` : ''}
-          </div>
-        </div>
-        <div style="min-width:220px;background:var(--bg);padding:14px;border-radius:12px;border:1px solid var(--border)">
-          <div style="font-size:0.85rem;color:var(--text-muted)">Tình trạng kho</div>
-          <div style="font-weight:700;color:${p.stockQuantity > 0 ? 'var(--success)' : 'var(--danger)'};margin-bottom:8px">
-            ${p.stockQuantity > 0 ? `Còn ${p.stockQuantity} sản phẩm` : 'Tạm hết hàng'}
-          </div>
-          <div style="font-size:0.85rem;color:var(--text-muted)">Đã bán: <b>${p.soldUnits.toLocaleString('vi-VN')}</b></div>
-          <div style="font-size:0.85rem;color:var(--text-muted)">Đánh giá: <b>${p.averageRating || 0} / 5 ★</b> (${p.reviewCount})</div>
-        </div>
-      </div>
-
-      ${p.scoreMetrics?.length ? `
-        <div class="metric-grid">
-          ${p.scoreMetrics.map(m => `<div class="metric-box"><div class="val">${escapeHtml(m.value)}</div><div class="lbl">${escapeHtml(m.label)}</div></div>`).join('')}
-        </div>` : ''}
-
-      <div style="margin-top:20px">
-        <h3 style="margin-bottom:8px">📋 Thông số kỹ thuật</h3>
-        ${Object.keys(groupedSpecs).length ? Object.entries(groupedSpecs).map(([sec, rows]) => `
-          <h4 style="margin-top:12px;color:var(--primary);font-size:0.92rem">${escapeHtml(sec)}</h4>
-          <table class="spec-table">
-            ${rows.map(r => `<tr><th>${escapeHtml(r.fieldName)}</th><td>${escapeHtml(r.value)}</td></tr>`).join('')}
-          </table>`).join('') : '<p style="color:var(--text-muted)">Chưa có thông số chi tiết.</p>'}
-      </div>
-
-      <div style="margin-top:24px;border-top:1px solid var(--border);padding-top:16px">
-        <h3 style="margin-bottom:10px">⭐ Đánh giá khách hàng (${p.reviews.length})</h3>
-        <form onsubmit="submitReview(event, ${p.id})" style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
-          <select id="reviewRating" class="form-control" style="width:110px">
-            <option value="5">5 ★ Tuyệt vời</option>
-            <option value="4">4 ★ Tốt</option>
-            <option value="3">3 ★ Khá</option>
-            <option value="2">2 ★ Trung bình</option>
-            <option value="1">1 ★ Kém</option>
-          </select>
-          <input id="reviewComment" class="form-control" style="flex:1;min-width:200px" placeholder="Viết nhận xét của bạn về sản phẩm..." required />
-          <button class="btn btn-primary" type="submit">Gửi đánh giá</button>
-        </form>
-        <div id="reviewList">
-          ${p.reviews.length ? p.reviews.map(r => `
-            <div style="padding:10px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px">
-              <div style="display:flex;justify-content:space-between;font-size:0.85rem">
-                <strong>${escapeHtml(r.userFullName)}</strong>
-                <span style="color:var(--warning)">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</span>
-              </div>
-              <div style="margin-top:4px;font-size:0.9rem">${escapeHtml(r.comment)}</div>
-            </div>`).join('') : '<p style="color:var(--text-muted);font-size:0.88rem">Chưa có đánh giá nào.</p>'}
-        </div>
-      </div>`;
+    view.renderProductDetail(p, groupedSpecs, inCompare, fmtVnd, escapeHtml);
   } catch (err) {
-    body.innerHTML = `<p style="color:var(--danger)">${escapeHtml(err.message)}</p>`;
+    view.setProductDetailMessage(err.message, escapeHtml);
   }
 }
 
@@ -505,14 +317,7 @@ async function loadCart() {
 }
 
 function updateCartBadge(animate = false) {
-  const badge = document.getElementById('cartCount');
-  badge.textContent = state.cart.totalItems || 0;
-  if (animate) {
-    badge.classList.remove('cart-count-pop');
-    void badge.offsetWidth;
-    badge.classList.add('cart-count-pop');
-    setTimeout(() => badge.classList.remove('cart-count-pop'), 500);
-  }
+  window.PtitShopViews.store.updateCartBadge(state.cart, animate);
 }
 
 async function addToCart(productId) {
@@ -545,28 +350,7 @@ function closeCart() {
 }
 
 function renderCartDrawer() {
-  const body = document.getElementById('cartBody');
-  const clearButton = document.getElementById('btnClearCart');
-  document.getElementById('cartTotal').textContent = fmtVnd(state.cart.totalAmount || 0);
-  clearButton.style.display = state.cart.items?.length ? 'inline-flex' : 'none';
-  if (!state.cart.items || state.cart.items.length === 0) {
-    body.innerHTML = '<p style="text-align:center;color:var(--text-muted);padding:40px">Giỏ hàng của bạn đang trống.</p>';
-    return;
-  }
-  body.innerHTML = state.cart.items.map(item => `
-    <div style="display:flex;gap:10px;padding:12px 0;border-bottom:1px solid var(--border);align-items:center">
-      <div style="font-size:2rem">${item.categoryIcon}</div>
-      <div style="flex:1">
-        <div style="font-weight:700;font-size:0.9rem">${escapeHtml(item.productName)}</div>
-        <div style="color:var(--primary);font-weight:700;font-size:0.88rem">${fmtVnd(item.unitPrice)}</div>
-        <div style="display:flex;align-items:center;gap:6px;margin-top:6px">
-          <button class="btn btn-outline btn-sm" onclick="changeCartQty(${item.id}, ${item.quantity - 1})">-</button>
-          <span style="min-width:24px;text-align:center;font-weight:700">${item.quantity}</span>
-          <button class="btn btn-outline btn-sm" onclick="changeCartQty(${item.id}, ${item.quantity + 1})">+</button>
-          <button class="btn btn-outline btn-sm" style="margin-left:auto;color:var(--danger)" onclick="removeCartItem(${item.id})">Xóa</button>
-        </div>
-      </div>
-    </div>`).join('');
+  window.PtitShopViews.store.renderCart(state.cart, fmtVnd, escapeHtml);
 }
 
 async function changeCartQty(itemId, qty) {
@@ -671,8 +455,8 @@ async function loadOrderDetail(orderId) {
   } catch (err) { target.innerHTML = `<p class="order-detail-error">${escapeHtml(err.message)}</p>`; }
 }
 
-function openModal(id) { document.getElementById(id).classList.add('open'); }
-function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+function openModal(id) { window.PtitShopViews.openModal(id); }
+function closeModal(id) { window.PtitShopViews.closeModal(id); }
 
 async function openProfile() {
   openModal('profileModal');
@@ -721,11 +505,6 @@ function switchAuthTab(tab) {
   document.getElementById('tabLogin').className = tab === 'login' ? 'btn btn-primary' : 'btn btn-outline';
   document.getElementById('tabRegister').className = tab === 'register' ? 'btn btn-primary' : 'btn btn-outline';
 }
-function fillDemo(u, p) {
-  document.getElementById('loginUser').value = u;
-  document.getElementById('loginPass').value = p;
-}
-
 async function handleLogin(e) {
   e.preventDefault();
   try {

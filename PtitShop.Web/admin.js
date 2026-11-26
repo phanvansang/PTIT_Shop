@@ -1,41 +1,23 @@
-const adm = {
-  token: localStorage.getItem('ptit_token') || null,
-  user: JSON.parse(localStorage.getItem('ptit_user') || 'null'),
-  categories: [],
-  brands: [],
-  prodPage: 1
-};
+const adm = window.PtitShopModels.admin;
 
 function fmtVnd(v) { return Number(v || 0).toLocaleString('vi-VN') + ' ₫'; }
 function esc(s) { return s ? String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])) : ''; }
 function toast(msg, type = '') {
-  const el = document.createElement('div');
-  el.className = `toast ${type}`;
-  el.textContent = msg;
-  document.getElementById('toast-container').appendChild(el);
-  setTimeout(() => el.remove(), 3200);
+  window.PtitShopViews.showToast(msg, type);
 }
 
 async function api(url, opts = {}) {
-  const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
-  if (adm.token) headers['Authorization'] = `Bearer ${adm.token}`;
-  const res = await fetch(url, { ...opts, headers });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.message || `Lỗi ${res.status}`);
-  return data;
+  return window.PtitShopServices.request(url, opts, adm.token);
 }
 
-function openModal(id) { document.getElementById(id).classList.add('open'); }
-function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+function openModal(id) { window.PtitShopViews.openModal(id); }
+function closeModal(id) { window.PtitShopViews.closeModal(id); }
 
 function checkAdminAuth() {
-  if (adm.token && adm.user && adm.user.role === 'Admin') {
-    document.getElementById('adminLoginGate').style.display = 'none';
-    document.getElementById('adminApp').style.display = 'grid';
+  const authenticated = !!(adm.token && adm.user && adm.user.role === 'Admin');
+  window.PtitShopViews.admin.setAuthenticated(authenticated);
+  if (authenticated) {
     initAdmin();
-  } else {
-    document.getElementById('adminLoginGate').style.display = 'flex';
-    document.getElementById('adminApp').style.display = 'none';
   }
 }
 
@@ -68,10 +50,7 @@ function adminLogout() {
 }
 
 function switchSection(name, btn) {
-  document.querySelectorAll('.admin-main section').forEach(s => s.style.display = 'none');
-  document.getElementById(`sec-${name}`).style.display = 'block';
-  document.querySelectorAll('.admin-nav-btn').forEach(b => b.classList.remove('active'));
-  if (btn) btn.classList.add('active');
+  window.PtitShopViews.admin.activateSection(name, btn);
 
   if (name === 'dashboard') loadDashboard();
   if (name === 'products') loadAdminProducts(1);

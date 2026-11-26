@@ -1,16 +1,4 @@
-let cachedSearchUser = null;
-try { cachedSearchUser = JSON.parse(localStorage.getItem('ptit_user') || 'null'); } catch { cachedSearchUser = null; }
-
-const searchState = {
-  page: 1, pageSize: 20, search: '', categoryId: '', brandId: '', retailer: '',
-  minPrice: '', maxPrice: '', sortBy: 'rank', featuredOnly: false,
-  token: localStorage.getItem('ptit_token') || null,
-  user: cachedSearchUser,
-  brands: [],
-  brandsExpanded: false,
-  compareIds: (() => { try { return JSON.parse(localStorage.getItem('ptit_compare') || '[]').map(Number); } catch { return []; } })(),
-  cart: { items: [], totalItems: 0, totalAmount: 0 }
-};
+const searchState = window.PtitShopModels.search;
 
 function searchFmtVnd(value) {
   return Number(value || 0).toLocaleString('vi-VN') + ' ₫';
@@ -21,20 +9,11 @@ function searchEscape(value) {
 }
 
 async function searchApi(url, options = {}) {
-  const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
-  if (searchState.token) headers.Authorization = `Bearer ${searchState.token}`;
-  const response = await fetch(url, { ...options, headers });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.message || `Lỗi ${response.status}`);
-  return data;
+  return window.PtitShopServices.request(url, options, searchState.token);
 }
 
 function searchToast(message, type = '') {
-  const toast = document.createElement('div');
-  toast.className = `toast ${type}`;
-  toast.textContent = message;
-  document.getElementById('toast-container').appendChild(toast);
-  setTimeout(() => toast.remove(), 3200);
+  window.PtitShopViews.showToast(message, type);
 }
 
 function updateSearchSubmitState() {
@@ -46,29 +25,7 @@ function updateSearchSubmitState() {
 }
 
 function showSearchCartAddedToast(productName) {
-  const toast = document.createElement('div');
-  toast.className = 'toast toast-cart-added';
-  toast.setAttribute('role', 'status');
-  toast.setAttribute('aria-live', 'polite');
-  const icon = document.createElement('span');
-  icon.className = 'toast-cart-icon';
-  icon.setAttribute('aria-hidden', 'true');
-  icon.textContent = '✓';
-  const copy = document.createElement('div');
-  copy.className = 'toast-cart-copy';
-  const title = document.createElement('strong');
-  title.textContent = 'Đã thêm vào giỏ hàng';
-  const name = document.createElement('span');
-  name.textContent = productName || 'Sản phẩm';
-  const action = document.createElement('button');
-  action.className = 'toast-cart-action';
-  action.type = 'button';
-  action.textContent = 'Xem giỏ hàng';
-  action.addEventListener('click', () => { toast.remove(); openSearchCart(); });
-  copy.append(title, name);
-  toast.append(icon, copy, action);
-  document.getElementById('toast-container').appendChild(toast);
-  setTimeout(() => toast.remove(), 3200);
+  window.PtitShopViews.showCartAddedToast(productName, openSearchCart);
 }
 
 async function initSearchPage() {
@@ -173,62 +130,15 @@ async function loadSearchResults() {
 }
 
 function renderSearchProducts(result) {
-  const grid = document.getElementById('searchProductGrid');
-  const items = result.items || [];
-  const totalCount = result.totalCount || 0;
-  document.getElementById('searchResultCount').textContent = `${totalCount.toLocaleString('vi-VN')} sản phẩm`;
-  document.getElementById('searchSummary').textContent = totalCount
-    ? `Hiển thị ${items.length} trong ${totalCount.toLocaleString('vi-VN')} sản phẩm`
-    : 'Không tìm thấy sản phẩm phù hợp.';
-  if (!items.length) {
-    grid.innerHTML = '<div class="search-empty"><strong>Chưa tìm thấy sản phẩm phù hợp</strong><span>Thử từ khóa khác hoặc điều chỉnh bộ lọc.</span></div>';
-    document.getElementById('searchPagination').innerHTML = '';
-    return;
-  }
-
-  grid.innerHTML = items.map(product => {
-    const discount = product.originalPrice > product.price
-      ? Math.round((product.originalPrice - product.price) / product.originalPrice * 100) : 0;
-    const highlights = product.highlightSpecs || [];
-    const shoppingActions = searchState.user?.role === 'Admin' ? '' : `<button class="btn btn-primary btn-sm" onclick="addSearchProductToCart(${product.id})">Thêm giỏ</button><button class="btn ${searchState.compareIds.includes(product.id) ? 'btn-secondary' : 'btn-outline'} btn-sm search-compare-toggle" data-compare-id="${product.id}" onclick="toggleSearchCompare(${product.id})">${searchState.compareIds.includes(product.id) ? 'Đã chọn' : 'So sánh'}</button>`;
-    return `<article class="product-card">
-      <button type="button" class="product-thumb" onclick="openSearchProductDetail(${product.id})" aria-label="Xem ${searchEscape(product.name)}">
-        ${product.imageUrl ? `<img loading="lazy" src="${searchEscape(product.imageUrl)}" alt="${searchEscape(product.name)}" onerror="this.hidden=true;this.nextElementSibling.hidden=false" /><span class="product-placeholder" hidden>Không tải được ảnh</span>` : '<span class="product-placeholder">Hình ảnh đang cập nhật</span>'}
-        ${product.rank ? `<span class="rank-badge ${product.rank <= 3 ? 'top3' : ''}">Hạng #${product.rank}</span>` : ''}
-        ${product.score ? `<span class="score-badge">★ ${Number(product.score).toFixed(1)}đ</span>` : ''}
-      </button>
-      <div class="product-body">
-        <div class="product-meta"><span>${searchEscape(product.categoryName)}</span><strong>${product.isFeatured ? '<span class="featured-tag">Nổi bật</span>' : searchEscape(product.brandName || '')}</strong></div>
-        <button type="button" class="product-title" onclick="openSearchProductDetail(${product.id})">${searchEscape(product.name)}</button>
-        <div class="spec-chips">${highlights.slice(0, 3).map(spec => `<span class="spec-chip">${searchEscape(spec.fieldName)}: <b>${searchEscape(spec.value)}</b></span>`).join('')}</div>
-        <div class="price-row"><span class="price-current">${searchFmtVnd(product.price)}</span>${discount ? `<span class="price-old">${searchFmtVnd(product.originalPrice)}</span><span class="discount-badge">-${discount}%</span>` : ''}</div>
-        <div class="product-substats"><span>${product.ppScore ? `P/P: <b>${Number(product.ppScore).toFixed(2)}</b>` : ''}</span><span>Đã bán: ${Number(product.soldUnits || 0).toLocaleString('vi-VN')}</span></div>
-        <div class="product-actions">${shoppingActions}<button class="btn btn-outline btn-sm" onclick="openSearchProductDetail(${product.id})">Xem chi tiết</button></div>
-      </div>
-    </article>`;
-  }).join('');
-  renderSearchPagination(result.page || searchState.page, result.totalPages || 1);
+  window.PtitShopViews.search.renderProducts(result, searchState, searchFmtVnd, searchEscape);
 }
 
 function renderSearchPagination(current, total) {
-  const el = document.getElementById('searchPagination');
-  if (total <= 1) { el.innerHTML = ''; return; }
-  const buttons = [`<button class="btn btn-outline btn-sm" ${current <= 1 ? 'disabled' : ''} onclick="goSearchPage(${current - 1})">← Trước</button>`];
-  for (let i = Math.max(1, current - 2); i <= Math.min(total, current + 2); i++)
-    buttons.push(`<button class="btn ${i === current ? 'btn-primary' : 'btn-outline'} btn-sm" onclick="goSearchPage(${i})">${i}</button>`);
-  buttons.push(`<button class="btn btn-outline btn-sm" ${current >= total ? 'disabled' : ''} onclick="goSearchPage(${current + 1})">Sau →</button>`);
-  el.innerHTML = buttons.join('');
+  window.PtitShopViews.search.renderPagination(current, total);
 }
 
 function renderBrandFilters() {
-  const grid = document.getElementById('brandFilterGrid');
-  const brands = searchState.brands || [];
-  const visible = searchState.brandsExpanded ? brands : brands.slice(0, 6);
-  grid.innerHTML = `<button type="button" class="brand-filter-chip ${searchState.brandId ? '' : 'active'}" onclick="selectSearchBrand('')">Tất cả</button>` +
-    visible.map(brand => `<button type="button" class="brand-filter-chip ${String(brand.id) === String(searchState.brandId) ? 'active' : ''}" onclick="selectSearchBrand('${brand.id}')">${searchEscape(brand.name)}</button>`).join('');
-  const more = document.getElementById('showMoreBrands');
-  more.hidden = brands.length <= 6;
-  more.textContent = searchState.brandsExpanded ? 'Thu gọn' : 'Xem thêm';
+  window.PtitShopViews.search.renderBrandFilters(searchState, searchEscape);
 }
 
 function selectSearchBrand(brandId) {
@@ -387,18 +297,11 @@ async function addSearchProductToCart(productId) {
 }
 
 function updateSearchCartBadge(animate = false) {
-  const badge = document.getElementById('searchCartCount');
-  badge.textContent = searchState.cart.totalItems || 0;
-  if (animate) {
-    badge.classList.remove('cart-count-pop');
-    void badge.offsetWidth;
-    badge.classList.add('cart-count-pop');
-    setTimeout(() => badge.classList.remove('cart-count-pop'), 500);
-  }
+  window.PtitShopViews.search.updateCartBadge(searchState.cart, animate);
 }
 
 function updateSearchCompareBadge() {
-  document.getElementById('searchCompareCount').textContent = searchState.compareIds.length;
+  window.PtitShopViews.search.updateCompareBadge(searchState);
 }
 
 async function loadSearchCart() {
@@ -420,22 +323,7 @@ function openSearchCart() {
 function closeSearchCart() { document.getElementById('searchCartDrawer').classList.remove('open'); }
 
 function renderSearchCart() {
-  const body = document.getElementById('searchCartBody');
-  const items = searchState.cart.items || [];
-  document.getElementById('searchCartTotal').textContent = searchFmtVnd(searchState.cart.totalAmount || 0);
-  document.getElementById('searchClearCartButton').hidden = items.length === 0;
-  document.getElementById('searchCheckoutButton').disabled = items.length === 0;
-  updateSearchCartBadge();
-  if (!items.length) {
-    body.innerHTML = '<p class="search-cart-empty">Giỏ hàng của bạn đang trống.</p>';
-    return;
-  }
-  body.innerHTML = items.map(item => `<article class="search-cart-item">
-    <div class="search-cart-thumb">${item.imageUrl ? `<img src="${searchEscape(item.imageUrl)}" alt="${searchEscape(item.productName)}" />` : searchEscape(item.categoryIcon || '▣')}</div>
-    <div class="search-cart-item-main"><strong>${searchEscape(item.productName)}</strong><small>${searchFmtVnd(item.unitPrice)} · Còn ${item.stockQuantity}</small>
-      <div class="search-cart-item-actions"><button type="button" onclick="updateSearchCartItem(${item.id},${item.quantity - 1})">−</button><span>${item.quantity}</span><button type="button" onclick="updateSearchCartItem(${item.id},${item.quantity + 1})">+</button><button class="search-cart-remove" type="button" onclick="removeSearchCartItem(${item.id})">Xóa</button><b>${searchFmtVnd(item.subtotal)}</b></div>
-    </div>
-  </article>`).join('');
+  window.PtitShopViews.search.renderCart(searchState, searchFmtVnd, searchEscape);
 }
 
 async function updateSearchCartItem(itemId, quantity) {

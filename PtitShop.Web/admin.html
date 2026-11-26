@@ -17,11 +17,11 @@
       <form onsubmit="adminLogin(event)">
         <div class="form-group">
           <label>Tài khoản Admin</label>
-          <input class="form-control" id="admUser" value="admin" required />
+          <input class="form-control" id="admUser" placeholder="Nhập tài khoản Admin" autocomplete="username" required />
         </div>
         <div class="form-group">
           <label>Mật khẩu</label>
-          <input class="form-control" type="password" id="admPass" value="Admin@123" required />
+          <input class="form-control" type="password" id="admPass" autocomplete="current-password" required />
         </div>
         <button class="btn btn-primary admin-full-button" type="submit">Đăng nhập Quản trị</button>
       </form>
@@ -275,6 +275,10 @@
   </div>
 
   <div id="toast-container"></div>
+  <script src="/models/admin-model.js"></script>
+  <script src="/services/api-client.js"></script>
+  <script src="/views/shared-view.js"></script>
+  <script src="/views/admin-view.js"></script>
   <script src="/admin.js"></script>
 </body>
 </html>
