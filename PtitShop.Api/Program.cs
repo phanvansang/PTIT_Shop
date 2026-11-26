@@ -9,8 +9,8 @@ using PtitShop.Api.Services;
 
 var frontendRoot = new[]
     {
-        Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "..", "PtitShop.Web")),
-        Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "PtitShop.Web"))
+        Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "..", "PtitShop.Web", "dist")),
+        Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "PtitShop.Web", "dist"))
     }
     .FirstOrDefault(Directory.Exists);
 
@@ -19,7 +19,7 @@ var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
 
-var serverVersion = new MariaDbServerVersion(new Version(12, 1, 2));
+var serverVersion = ServerVersion.AutoDetect(connectionString);
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseMySql(connectionString, serverVersion, mySqlOptions =>
@@ -141,5 +141,27 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+
+if (frontendRoot is not null)
+{
+    app.MapFallback(async context =>
+    {
+        if (context.Request.Path.StartsWithSegments("/api") || context.Request.Path.StartsWithSegments("/swagger"))
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+
+        var indexPath = Path.Combine(frontendRoot, "index.html");
+        if (!File.Exists(indexPath))
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+
+        context.Response.ContentType = "text/html; charset=utf-8";
+        await context.Response.SendFileAsync(indexPath);
+    });
+}
 
 app.Run();

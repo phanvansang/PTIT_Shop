@@ -20,7 +20,7 @@ Tạo database `ptit_shop` trong MariaDB/MySQL (cấu hình trong `PtitShop.Api/
 CREATE DATABASE IF NOT EXISTS ptit_shop CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
-### 2. Chạy Migration & Khởi động Server
+### 2. Chạy Migration & Khởi động API
 ```bash
 cd PtitShop.Api
 dotnet restore
@@ -28,12 +28,30 @@ dotnet ef database update
 dotnet run --urls http://localhost:5080
 ```
 
-### 3. Truy cập
-- **Website bán hàng**: http://localhost:5080/
-- **Trang Quản trị Admin**: http://localhost:5080/admin.html
+### 3. Chạy giao diện React khi phát triển
+Yêu cầu Node.js `20.19+` hoặc `22.12+`.
+Mở terminal thứ hai:
+```bash
+cd PtitShop.Web/client
+npm install
+npm run dev
+```
+- **Giao diện React/Vite**: http://localhost:5173/
+- **API**: http://localhost:5080/ (Vite proxy các request `/api` sang API)
 - **Swagger API Docs**: http://localhost:5080/swagger
 
-### 4. Public test từ xa qua Cloudflare Tunnel (tuỳ chọn)
+### 4. Build và chạy web qua ASP.NET Core
+```bash
+cd PtitShop.Web/client
+npm run build
+cd ../../PtitShop.Api
+dotnet run --urls http://localhost:5080
+```
+- **Website React đã build**: http://localhost:5080/
+- **Trang quản trị**: http://localhost:5080/admin
+- Vite build đặt trong `PtitShop.Web/dist`; API phục vụ thư mục này và fallback các URL frontend về `index.html`.
+
+### 5. Public test từ xa qua Cloudflare Tunnel (tuỳ chọn)
 ```bash
 cloudflared tunnel --protocol http2 --url http://localhost:5080
 ```

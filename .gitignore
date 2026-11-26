@@ -8,6 +8,10 @@ obj/
 *.exe
 *.pdb
 
+# Frontend build artifacts and installed npm packages
+node_modules/
+dist/
+
 # IDE & OS files
 .vs/
 .vscode/
