@@ -111,7 +111,7 @@ using (var scope = app.Services.CreateScope())
         var autoSeed = app.Configuration.GetValue<bool>("SeedData:AutoSeedOnStartup", true);
         if (autoSeed)
         {
-            var configuredPath = app.Configuration["SeedData:JsonFilePath"] ?? "../san-pham-xep-hang (1).json";
+            var configuredPath = app.Configuration["SeedData:JsonFilePath"] ?? "../data.json";
             var fullPath = Path.GetFullPath(configuredPath, Directory.GetCurrentDirectory());
             if (!File.Exists(fullPath))
                 fullPath = Path.GetFullPath(configuredPath, AppContext.BaseDirectory);

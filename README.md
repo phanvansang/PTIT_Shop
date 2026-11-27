@@ -6,7 +6,7 @@ Hệ thống Website và RESTful API bán đồ gia dụng xây dựng bằng **
 - **Thông tin sản phẩm**: Danh sách phân trang, tìm kiếm, lọc theo 25 danh mục / 72 thương hiệu / khoảng giá, sắp xếp theo xếp hạng, điểm kỹ thuật, P/P, lượt bán, giá; xem chi tiết thông số kỹ thuật, so sánh 2–4 sản phẩm, đánh giá sao.
 - **Quản lý sản phẩm & hệ thống (Admin)**: Dashboard thống kê, CRUD sản phẩm (kèm thông số kỹ thuật động, cập nhật nhanh tồn kho, đồng bộ file JSON), CRUD danh mục & thương hiệu, quản lý đơn hàng, phân quyền tài khoản.
 - **Giỏ hàng & Đặt hàng**: Xác thực JWT Bearer, giỏ hàng theo tài khoản, tạo đơn hàng tự động trừ tồn kho, theo dõi lịch sử đơn.
-- **Tự động Seed dữ liệu**: Tự động tạo tài khoản Admin/Khách hàng và import hơn 2.000 sản phẩm từ `san-pham-xep-hang (1).json` vào database `ptit_shop`.
+- **Tự động Seed dữ liệu**: Tự động tạo tài khoản Admin/Khách hàng và import sản phẩm từ `data.json` ở thư mục gốc vào database `ptit_shop`.
 
 ## Tài khoản mặc định
 - **Admin**: `admin` / `Admin@123`
@@ -15,7 +15,7 @@ Hệ thống Website và RESTful API bán đồ gia dụng xây dựng bằng **
 ## Hướng dẫn chạy project
 
 ### 1. Cấu hình Database
-Tạo database `ptit_shop` trong MariaDB/MySQL (cấu hình trong `PtitShop.Api/appsettings.json`):
+Tạo database `ptit_shop` trong MariaDB/MySQL. API đọc chuỗi kết nối `ConnectionStrings:DefaultConnection` và đường dẫn seed `SeedData:JsonFilePath` trong `PtitShop.Api/appsettings.json`. Mặc định `JsonFilePath` là `../data.json`, trỏ tới file `data.json` ở thư mục gốc project:
 ```sql
 CREATE DATABASE IF NOT EXISTS ptit_shop CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight, LoaderCircle, ShoppingCart } from 'lucide-react'
+import { ArrowRight, KeyRound, LoaderCircle, ShoppingCart, UserRound } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -97,7 +97,7 @@ function ProductDialog({ open, productId, close, request, compareIds, toggleComp
       </div>
       {product.scoreMetrics?.length > 0 && <div className="metric-grid">{product.scoreMetrics.map(metric => <div className="metric-box" key={metric.label}><div className="val">{metric.value}</div><div className="lbl">{metric.label}</div></div>)}</div>}
       <section><h3>Thông số kỹ thuật</h3>{Object.entries(grouped).length ? Object.entries(grouped).map(([section, rows]) => <div key={section}>{section.trim().toLocaleLowerCase('vi-VN') !== 'thông số kỹ thuật' && <h4>{section}</h4>}<table className="spec-table"><tbody>{rows.map(row => <tr key={row.fieldName}><th>{row.fieldName}</th><td>{row.value}</td></tr>)}</tbody></table></div>) : <p>Chưa có thông số chi tiết.</p>}</section>
-      <section className="review-section"><h3>Đánh giá khách hàng ({product.reviews?.length || 0})</h3><form className="review-form" onSubmit={submitReview}><select className="form-control" value={rating} onChange={e => setRating(e.target.value)}>{[5,4,3,2,1].map(value => <option key={value} value={value}>{value} ★</option>)}</select><Input value={comment} onChange={e => setComment(e.target.value)} placeholder="Viết nhận xét về sản phẩm…" required /><Button type="submit">Gửi đánh giá</Button></form>{product.reviews?.map(review => <article className="review-card" key={review.id}><strong>{review.userFullName}</strong><span>{'★'.repeat(review.rating)}{'☆'.repeat(5-review.rating)}</span><p>{review.comment}</p></article>)}</section>
+      <section className="review-section"><h3>Đánh giá khách hàng ({product.reviews?.length || 0})</h3><form className="review-form" onSubmit={submitReview}><select className="form-control" value={rating} onChange={e => setRating(e.target.value)}>{[5,4,3,2,1].map(value => <option key={value} value={value}>{value} ★</option>)}</select><Input className="review-comment-input" value={comment} onChange={e => setComment(e.target.value)} placeholder="Viết nhận xét về sản phẩm…" required /><Button type="submit">Gửi đánh giá</Button></form>{product.reviews?.map(review => <article className="review-card" key={review.id}><strong>{review.userFullName}</strong><span>{'★'.repeat(review.rating)}{'☆'.repeat(5-review.rating)}</span><p>{review.comment}</p></article>)}</section>
     </div>}
   </Modal>
 }
@@ -170,7 +170,26 @@ function ProfileDialog({ open, close, request, user, setUser, notify }) {
     event.preventDefault(); setBusy(true)
     try { await request('/api/auth/change-password', { method: 'PUT', body: JSON.stringify(password) }); setPassword({ currentPassword: '', newPassword: '' }); notify('Đổi mật khẩu thành công.') } catch (err) { notify(err.message, 'error') } finally { setBusy(false) }
   }
-  return <Modal open={open} onOpenChange={value => { if (!value) close() }} title="Thông tin tài khoản" size="auth-dialog"><form className="shop-form" onSubmit={saveProfile}><label>Email<Input value={user?.email || ''} readOnly /></label><label>Họ và tên<Input value={profile.fullName} onChange={e => setProfile({ ...profile, fullName: e.target.value })} required /></label><label>Số điện thoại<Input value={profile.phone} onChange={e => setProfile({ ...profile, phone: e.target.value })} /></label><label>Địa chỉ<Input value={profile.address} onChange={e => setProfile({ ...profile, address: e.target.value })} /></label><Button type="submit" disabled={busy}>Lưu thông tin</Button></form><form className="shop-form password-form" onSubmit={changePassword}><h3>Đổi mật khẩu</h3><label>Mật khẩu hiện tại<Input type="password" value={password.currentPassword} onChange={e => setPassword({ ...password, currentPassword: e.target.value })} required /></label><label>Mật khẩu mới<Input type="password" value={password.newPassword} onChange={e => setPassword({ ...password, newPassword: e.target.value })} minLength={6} required /></label><Button type="submit" variant="outline" disabled={busy}>Đổi mật khẩu</Button></form></Modal>
+  return <Modal open={open} onOpenChange={value => { if (!value) close() }} title="Thông tin tài khoản" description="Quản lý hồ sơ cá nhân và bảo mật tài khoản." size="auth-dialog account-dialog">
+    <form className="shop-form account-profile-form" onSubmit={saveProfile}>
+      <div className="account-section-heading"><span className="account-section-icon"><UserRound size={18} /></span><div><h3>Thông tin cá nhân</h3><p>Cập nhật thông tin liên hệ cho đơn hàng của bạn.</p></div></div>
+      <div className="account-profile-fields">
+        <label className="account-email-field">Email<Input value={user?.email || ''} readOnly /></label>
+        <label>Họ và tên<Input value={profile.fullName} onChange={e => setProfile({ ...profile, fullName: e.target.value })} required /></label>
+        <label>Số điện thoại<Input value={profile.phone} onChange={e => setProfile({ ...profile, phone: e.target.value })} /></label>
+        <label className="account-address-field">Địa chỉ<Input value={profile.address} onChange={e => setProfile({ ...profile, address: e.target.value })} /></label>
+      </div>
+      <Button className="account-save-button" type="submit" disabled={busy}>Lưu thông tin</Button>
+    </form>
+    <form className="shop-form password-form account-password-form" onSubmit={changePassword}>
+      <div className="account-section-heading"><span className="account-section-icon"><KeyRound size={18} /></span><div><h3>Đổi mật khẩu</h3><p>Dùng mật khẩu mạnh, tối thiểu 6 ký tự.</p></div></div>
+      <div className="account-password-fields">
+        <label>Mật khẩu hiện tại<Input type="password" value={password.currentPassword} onChange={e => setPassword({ ...password, currentPassword: e.target.value })} required /></label>
+        <label>Mật khẩu mới<Input type="password" value={password.newPassword} onChange={e => setPassword({ ...password, newPassword: e.target.value })} minLength={6} required /></label>
+      </div>
+      <Button className="account-password-button" type="submit" variant="outline" disabled={busy}>Đổi mật khẩu</Button>
+    </form>
+  </Modal>
 }
 
 function OrdersDialog({ open, close, request }) {

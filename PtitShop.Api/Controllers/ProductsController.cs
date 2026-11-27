@@ -430,13 +430,13 @@ public class ProductsController : ControllerBase
     }
 
     /// <summary>
-    /// [Admin] Import thêm dữ liệu từ file san-pham-xep-hang (1).json.
+    /// [Admin] Import thêm dữ liệu từ file JSON được cấu hình trong SeedData:JsonFilePath.
     /// </summary>
     [Authorize(Roles = "Admin")]
     [HttpPost("import-json")]
     public async Task<ActionResult<ImportResult>> ImportJson()
     {
-        var configuredPath = _config["SeedData:JsonFilePath"] ?? "../san-pham-xep-hang (1).json";
+        var configuredPath = _config["SeedData:JsonFilePath"] ?? "../data.json";
         var fullPath = Path.GetFullPath(configuredPath, AppContext.BaseDirectory);
         if (!System.IO.File.Exists(fullPath))
             fullPath = Path.GetFullPath(configuredPath, Directory.GetCurrentDirectory());
