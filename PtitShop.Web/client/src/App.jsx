@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { BrowserRouter, Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { GitCompareArrows, Search, ShoppingCart, UserRound } from 'lucide-react'
+import { AirVent, Camera, CookingPot, Fan, GitCompareArrows, Home, Laptop, LayoutGrid, Lightbulb, LockKeyhole, Menu, Monitor, Refrigerator, Search, ShoppingCart, Smartphone, Speaker, Tv, UserRound, WashingMachine, Wind, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { ShopProvider, useShop } from '@/context/ShopContext'
@@ -14,7 +14,9 @@ function StoreLayout() {
   const [modal, setModal] = useState('')
   const [productId, setProductId] = useState(null)
   const [search, setSearch] = useState('')
-  const { user, logout, cart, compareIds } = useShop()
+  const [categories, setCategories] = useState([])
+  const [categoryMenuOpen, setCategoryMenuOpen] = useState(false)
+  const { user, logout, cart, compareIds, request } = useShop()
   const navigate = useNavigate()
   const location = useLocation()
   const admin = user?.role === 'Admin'
@@ -28,6 +30,15 @@ function StoreLayout() {
   const ui = useMemo(() => ({ modal, setModal, productId, setProductId, openProduct }), [modal, productId, openProduct])
 
   useEffect(() => { setSearch(new URLSearchParams(location.search).get('q') || '') }, [location.pathname, location.search])
+  useEffect(() => { let live = true; request('/api/categories').then(items => { if (live) setCategories(items) }).catch(() => {}); return () => { live = false } }, [request])
+  useEffect(() => {
+    if (!categoryMenuOpen) return
+    const closeOnEscape = event => { if (event.key === 'Escape') setCategoryMenuOpen(false) }
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    window.addEventListener('keydown', closeOnEscape)
+    return () => { document.body.style.overflow = previousOverflow; window.removeEventListener('keydown', closeOnEscape) }
+  }, [categoryMenuOpen])
   useEffect(() => {
     const closeAccount = event => { if (!event.target.closest('.account-menu')) setModal(current => current === 'account' ? '' : current) }
     const onEscape = event => { if (event.key === 'Escape') setModal(current => current === 'account' ? '' : current) }
@@ -38,6 +49,7 @@ function StoreLayout() {
   useEffect(() => {
     const onOpenAuth = () => setModal('auth')
     const onOpenCart = () => setModal('cart')
+    const onOpenCategories = () => setCategoryMenuOpen(true)
     let lastY = window.scrollY, distance = 0, direction = 0
     const handleScroll = () => {
       const current = Math.max(0, window.scrollY), delta = current - lastY
@@ -53,6 +65,7 @@ function StoreLayout() {
     window.addEventListener('scroll', handleScroll, { passive: true })
     window.addEventListener('ptit:open-auth', onOpenAuth)
     window.addEventListener('ptit:open-cart', onOpenCart)
+    window.addEventListener('ptit:open-categories', onOpenCategories)
     window.addEventListener('ptit:reveal-header', revealHeader)
     const params = new URLSearchParams(location.search)
     const productId = Number(params.get('productId')) || 0
@@ -60,24 +73,25 @@ function StoreLayout() {
     if (productId) openProduct(productId)
     else if (intent) setModal(intent)
     if (productId || intent) window.history.replaceState(null, '', location.pathname)
-    return () => { window.removeEventListener('scroll', handleScroll); window.removeEventListener('ptit:open-auth', onOpenAuth); window.removeEventListener('ptit:open-cart', onOpenCart); window.removeEventListener('ptit:reveal-header', revealHeader); document.body.classList.remove('header-hidden') }
+    return () => { window.removeEventListener('scroll', handleScroll); window.removeEventListener('ptit:open-auth', onOpenAuth); window.removeEventListener('ptit:open-cart', onOpenCart); window.removeEventListener('ptit:open-categories', onOpenCategories); window.removeEventListener('ptit:reveal-header', revealHeader); document.body.classList.remove('header-hidden') }
   }, [location.pathname, location.search, openProduct])
 
   return <div className="store-app">
-    <div className="announcement-bar"><span>PTIT SHOP <i /> ĐỒ GIA DỤNG CHỌN LỌC</span><span>Xếp hạng minh bạch <b>·</b> So sánh dễ dàng</span></div>
+    <div className="announcement-bar"><span className="announcement-campaign">ƯU ĐÃI PTIT HOME</span><strong>Ngày hội tiện nghi</strong><span className="announcement-copy">Giá tốt đang có trên nhiều sản phẩm gia dụng</span><Link to="/search">Khám phá ngay <span aria-hidden="true">→</span></Link></div>
     <header className="navbar">
       <div className="navbar-inner">
-        <Link to="/" className="brand-logo"><span className="brand-mark">P</span><span className="brand-copy">PTIT<span className="brand-name-sub">HOME</span><small>ĐỒ GIA DỤNG &amp; ĐIỆN MÁY</small></span></Link>
+        <Link to="/" className="brand-logo" aria-label="PTIT Home, trang chủ"><span className="brand-mark">P</span><span className="brand-copy"><span className="brand-name">PTIT</span><span className="brand-name-sub">HOME</span><small>ĐỒ GIA DỤNG &amp; ĐIỆN MÁY</small></span></Link>
+        <Button type="button" className="header-category-trigger" aria-expanded={categoryMenuOpen} aria-controls="headerCategoryPanel" onClick={() => setCategoryMenuOpen(value => !value)}><Menu size={19} /><span>Danh mục</span></Button>
         <form className="search-box" onSubmit={submitSearch} role="search" aria-label="Tìm sản phẩm">
           <Search className="search-icon" aria-hidden="true" size={19} />
           <input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Tên, thương hiệu hoặc SKU: mã sản phẩm" aria-label="Tìm sản phẩm" />
           <Button type="submit" disabled={!search.trim()} aria-disabled={!search.trim()}>Tìm kiếm</Button>
         </form>
         <div className="nav-actions">
-          {!admin && <Button className="btn btn-outline" onClick={() => setModal('compare')}><GitCompareArrows size={17} /> So sánh <Badge>{compareIds.length}</Badge></Button>}
-          {!admin && <Button className="btn btn-soft" onClick={() => user ? setModal('cart') : setModal('auth')}><ShoppingCart size={17} /> Giỏ hàng <Badge>{cart.totalItems || 0}</Badge></Button>}
+          {!admin && <Button className="btn btn-outline" aria-label={`So sánh, ${compareIds.length} sản phẩm`} onClick={() => setModal('compare')}><GitCompareArrows size={17} /><span>So sánh</span><Badge className="badge-count">{compareIds.length}</Badge></Button>}
+          {!admin && <Button className="btn btn-soft" aria-label={`Giỏ hàng, ${cart.totalItems || 0} sản phẩm`} onClick={() => user ? setModal('cart') : setModal('auth')}><ShoppingCart size={17} /><span>Giỏ hàng</span><Badge className="badge-count">{cart.totalItems || 0}</Badge></Button>}
           <div className="account-menu">
-            <Button className="account-menu-trigger" aria-label="Mở menu tài khoản" aria-expanded={modal === 'account'} aria-haspopup="menu" onClick={() => setModal(modal === 'account' ? '' : 'account')}><UserRound size={20} /></Button>
+            <Button className="account-menu-trigger" aria-label="Mở menu tài khoản" aria-expanded={modal === 'account'} aria-haspopup="menu" onClick={() => setModal(modal === 'account' ? '' : 'account')}><UserRound size={20} /><span className="account-menu-label">Tài khoản</span></Button>
             {modal === 'account' && <div className="account-dropdown" role="menu">
               <div className="account-menu-identity"><strong>{user ? (admin ? 'Quản trị viên' : user.fullName) : 'Chào mừng bạn'}</strong><small>{user?.email || 'Đăng nhập để quản lý tài khoản và đơn hàng'}</small></div>
               {user && !admin && <><button role="menuitem" onClick={() => setModal('profile')}>Thông tin tài khoản</button><button role="menuitem" onClick={() => setModal('orders')}>Đơn mua</button></>}
@@ -89,11 +103,32 @@ function StoreLayout() {
         </div>
       </div>
     </header>
+    {categoryMenuOpen && <div className="category-nav-layer"><button type="button" className="category-nav-scrim" aria-label="Đóng danh mục" onClick={() => setCategoryMenuOpen(false)} /><aside className="category-nav-panel" id="headerCategoryPanel" role="dialog" aria-modal="true" aria-labelledby="headerCategoryTitle"><header className="category-nav-header"><div><span className="section-kicker">PTIT SHOP</span><h2 id="headerCategoryTitle">Danh mục sản phẩm</h2></div><button type="button" className="category-nav-close" aria-label="Đóng danh mục" onClick={() => setCategoryMenuOpen(false)}><X size={20} /></button></header><nav className="category-nav-list" aria-label="Danh sách danh mục"><button type="button" className="category-nav-item" onClick={() => { setCategoryMenuOpen(false); navigate('/search') }}><span className="category-nav-icon"><LayoutGrid size={19} /></span><strong>Tất cả sản phẩm</strong></button>{categories.map(category => { const Icon = categoryIconFor(category.name); return <button type="button" key={category.id} className="category-nav-item" onClick={() => { setCategoryMenuOpen(false); navigate(`/search?categoryId=${encodeURIComponent(category.id)}`) }}><span className="category-nav-icon"><Icon size={19} /></span><strong>{category.name}</strong><span>{Number(category.productCount || 0).toLocaleString('vi-VN')}</span></button> })}</nav></aside></div>}
     <main><Outlet context={ui} /></main>
     <footer className="store-footer"><span>PTIT HOME</span><small>Đồ gia dụng chọn lọc · Mua sắm an tâm</small><a href="/swagger" target="_blank" rel="noreferrer">Hỗ trợ</a></footer>
     <ShopDialogs {...ui} />
     <ToastStack />
   </div>
+}
+
+function categoryIconFor(name) {
+  const value = String(name || '').toLocaleLowerCase('vi-VN')
+  if (/điều hòa|máy lạnh/.test(value)) return AirVent
+  if (/quạt/.test(value)) return Fan
+  if (/tủ lạnh/.test(value)) return Refrigerator
+  if (/máy giặt|máy sấy/.test(value)) return WashingMachine
+  if (/camera/.test(value)) return Camera
+  if (/đèn|bóng/.test(value)) return Lightbulb
+  if (/điện thoại/.test(value)) return Smartphone
+  if (/laptop|máy tính/.test(value)) return Laptop
+  if (/màn hình/.test(value)) return Monitor
+  if (/loa/.test(value)) return Speaker
+  if (/khóa/.test(value)) return LockKeyhole
+  if (/tivi|tv/.test(value)) return Tv
+  if (/bếp|nồi|gia dụng/.test(value)) return CookingPot
+  if (/máy hút bụi|robot/.test(value)) return Wind
+  if (/bình|nước/.test(value)) return AirVent
+  return Home
 }
 
 function notifyLogout() {
