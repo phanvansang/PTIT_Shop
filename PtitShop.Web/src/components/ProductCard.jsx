@@ -4,14 +4,13 @@ import { money } from '@/lib/api'
 import { useShop } from '@/context/ShopContext'
 
 export function ProductCard({ product, openProduct }) {
-  const { user, compareIds, toggleCompare, notify, request, setCart } = useShop()
+  const { user, compareIds, toggleCompare, notify, addProductToCart } = useShop()
   const admin = user?.role === 'Admin'
   const discount = product.originalPrice > product.price ? Math.round((product.originalPrice - product.price) / product.originalPrice * 100) : 0
   async function add() {
-    if (!user) { window.dispatchEvent(new CustomEvent('ptit:open-auth')); notify('Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng.', 'error'); return }
     try {
-      const cart = await request('/api/cart/items', { method: 'POST', body: JSON.stringify({ productId: product.id, quantity: 1 }) })
-      setCart(cart); window.dispatchEvent(new CustomEvent('ptit:reveal-header')); notify(`Đã thêm vào giỏ hàng: ${product.name}`, 'success', { label: 'Xem giỏ hàng', onClick: () => window.dispatchEvent(new CustomEvent('ptit:open-cart')) })
+      await addProductToCart(product)
+      window.dispatchEvent(new CustomEvent('ptit:reveal-header')); notify(`Đã thêm vào giỏ hàng: ${product.name}`, 'success', { label: 'Xem giỏ hàng', onClick: () => window.dispatchEvent(new CustomEvent('ptit:open-cart')) })
     } catch (err) { notify(err.message, 'error') }
   }
   return <article className="product-card">

@@ -112,7 +112,7 @@ body { background: var(--bg); color: var(--text); }
 .modal-close:hover { background: #fff0f0; color: #b3141b; }
 .shop-dialog, .admin-dialog { border-color: #e1e4e8; background: #fff; color: #252a31; }
 .shop-dialog [data-slot="dialog-title"] { color: #24292f; }
-.detail-price, .cart-item-info > b, .cart-footer strong, .checkout-total strong, .table-price { color: #c81720; }
+.detail-price, .cart-item-info > b, .cart-footer strong, .table-price { color: #c81720; }
 .shop-form [data-slot="input"], .form-control { border-color: #dfe3e8; background: #fff; }
 .form-control:focus, .shop-form [data-slot="input"]:focus { border-color: #cb1c22; box-shadow: 0 0 0 3px rgba(203,28,34,.12); }
 .toast-container .toast { border-color: #e2e5e9; border-left-color: #cb1c22; color: #252a31; }

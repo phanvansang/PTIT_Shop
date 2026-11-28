@@ -32,7 +32,7 @@ dotnet run --urls http://localhost:5080
 Yêu cầu Node.js `20.19+` hoặc `22.12+`.
 Mở terminal thứ hai:
 ```bash
-cd PtitShop.Web/client
+cd PtitShop.Web
 npm install
 npm run dev
 ```
@@ -42,9 +42,9 @@ npm run dev
 
 ### 4. Build và chạy web qua ASP.NET Core
 ```bash
-cd PtitShop.Web/client
+cd PtitShop.Web
 npm run build
-cd ../../PtitShop.Api
+cd ../PtitShop.Api
 dotnet run --urls http://localhost:5080
 ```
 - **Website React đã build**: http://localhost:5080/

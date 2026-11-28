@@ -12,7 +12,15 @@ export async function apiRequest(url, options = {}, token = localStorage.getItem
   if (token) headers.set('Authorization', `Bearer ${token}`)
   const response = await fetch(url, { ...options, headers })
   const data = await response.json().catch(() => null)
-  if (!response.ok) throw new ApiError(data?.message || `Lỗi ${response.status}`, response.status)
+  if (!response.ok) {
+    if (response.status === 401 && token) window.dispatchEvent(new CustomEvent('ptit:unauthorized'))
+    const fallback = response.status === 401
+      ? 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.'
+      : response.status === 403
+        ? 'Tài khoản đã bị khóa hoặc bạn không có quyền thực hiện thao tác này.'
+        : `Lỗi ${response.status}`
+    throw new ApiError(data?.message || fallback, response.status)
+  }
   return data
 }
 

@@ -7,6 +7,9 @@ import { ShopProvider, useShop } from '@/context/ShopContext'
 import { AdminPage } from '@/pages/AdminPage'
 import { HomePage } from '@/pages/HomePage'
 import { SearchPage } from '@/pages/SearchPage'
+import { CheckoutPage } from '@/pages/CheckoutPage'
+import { OrdersPage } from '@/pages/OrdersPage'
+import { CartPage } from '@/pages/CartPage'
 import { ShopDialogs } from '@/components/ShopDialogs'
 import { ToastStack } from '@/components/ToastStack'
 
@@ -16,6 +19,7 @@ function StoreLayout() {
   const [search, setSearch] = useState('')
   const [categories, setCategories] = useState([])
   const [categoryMenuOpen, setCategoryMenuOpen] = useState(false)
+  const [authReturnTo, setAuthReturnTo] = useState('')
   const { user, logout, cart, compareIds, request } = useShop()
   const navigate = useNavigate()
   const location = useLocation()
@@ -47,7 +51,7 @@ function StoreLayout() {
     return () => { document.removeEventListener('pointerdown', closeAccount); document.removeEventListener('keydown', onEscape) }
   }, [])
   useEffect(() => {
-    const onOpenAuth = () => setModal('auth')
+    const onOpenAuth = event => { setAuthReturnTo(event.detail?.returnTo || ''); setModal('auth') }
     const onOpenCart = () => setModal('cart')
     const onOpenCategories = () => setCategoryMenuOpen(true)
     let lastY = window.scrollY, distance = 0, direction = 0
@@ -89,12 +93,12 @@ function StoreLayout() {
         </form>
         <div className="nav-actions">
           {!admin && <Button className="btn btn-outline" aria-label={`So sánh, ${compareIds.length} sản phẩm`} onClick={() => setModal('compare')}><GitCompareArrows size={17} /><span>So sánh</span><Badge className="badge-count">{compareIds.length}</Badge></Button>}
-          {!admin && <Button className="btn btn-soft" aria-label={`Giỏ hàng, ${cart.totalItems || 0} sản phẩm`} onClick={() => user ? setModal('cart') : setModal('auth')}><ShoppingCart size={17} /><span>Giỏ hàng</span><Badge className="badge-count">{cart.totalItems || 0}</Badge></Button>}
+          {!admin && <Button className="btn btn-soft" aria-label={`Giỏ hàng, ${cart.totalItems || 0} sản phẩm`} onClick={() => navigate('/cart')}><ShoppingCart size={17} /><span>Giỏ hàng</span><Badge className="badge-count">{cart.totalItems || 0}</Badge></Button>}
           <div className="account-menu">
             <Button className="account-menu-trigger" aria-label="Mở menu tài khoản" aria-expanded={modal === 'account'} aria-haspopup="menu" onClick={() => setModal(modal === 'account' ? '' : 'account')}><UserRound size={20} /><span className="account-menu-label">Tài khoản</span></Button>
             {modal === 'account' && <div className="account-dropdown" role="menu">
               <div className="account-menu-identity"><strong>{user ? (admin ? 'Quản trị viên' : user.fullName) : 'Chào mừng bạn'}</strong><small>{user?.email || 'Đăng nhập để quản lý tài khoản và đơn hàng'}</small></div>
-              {user && !admin && <><button role="menuitem" onClick={() => setModal('profile')}>Thông tin tài khoản</button><button role="menuitem" onClick={() => setModal('orders')}>Đơn mua</button></>}
+              {user && !admin && <><button role="menuitem" onClick={() => setModal('profile')}>Thông tin tài khoản</button><Link role="menuitem" to="/orders" onClick={() => setModal('')}>Đơn mua</Link></>}
               {admin && <Link role="menuitem" to="/admin" onClick={() => setModal('')}>Trang quản trị</Link>}
               {!user && <button role="menuitem" onClick={() => setModal('auth')}>Đăng nhập / Đăng ký</button>}
               {user && <button role="menuitem" className="account-logout-item" onClick={() => { logout(); setModal(''); notifyLogout() }}>Đăng xuất</button>}
@@ -105,8 +109,8 @@ function StoreLayout() {
     </header>
     {categoryMenuOpen && <div className="category-nav-layer"><button type="button" className="category-nav-scrim" aria-label="Đóng danh mục" onClick={() => setCategoryMenuOpen(false)} /><aside className="category-nav-panel" id="headerCategoryPanel" role="dialog" aria-modal="true" aria-labelledby="headerCategoryTitle"><header className="category-nav-header"><div><span className="section-kicker">PTIT SHOP</span><h2 id="headerCategoryTitle">Danh mục sản phẩm</h2></div><button type="button" className="category-nav-close" aria-label="Đóng danh mục" onClick={() => setCategoryMenuOpen(false)}><X size={20} /></button></header><nav className="category-nav-list" aria-label="Danh sách danh mục"><button type="button" className="category-nav-item" onClick={() => { setCategoryMenuOpen(false); navigate('/search') }}><span className="category-nav-icon"><LayoutGrid size={19} /></span><strong>Tất cả sản phẩm</strong></button>{categories.map(category => { const Icon = categoryIconFor(category.name); return <button type="button" key={category.id} className="category-nav-item" onClick={() => { setCategoryMenuOpen(false); navigate(`/search?categoryId=${encodeURIComponent(category.id)}`) }}><span className="category-nav-icon"><Icon size={19} /></span><strong>{category.name}</strong><span>{Number(category.productCount || 0).toLocaleString('vi-VN')}</span></button> })}</nav></aside></div>}
     <main><Outlet context={ui} /></main>
-    <footer className="store-footer"><span>PTIT HOME</span><small>Đồ gia dụng chọn lọc · Mua sắm an tâm</small><a href="/swagger" target="_blank" rel="noreferrer">Hỗ trợ</a></footer>
-    <ShopDialogs {...ui} />
+    <footer className="store-footer"><span>PTIT HOME</span><small>Đồ gia dụng chọn lọc · Mua sắm an tâm</small></footer>
+    <ShopDialogs {...ui} authReturnTo={authReturnTo} clearAuthReturnTo={() => setAuthReturnTo('')} />
     <ToastStack />
   </div>
 }
@@ -135,6 +139,19 @@ function notifyLogout() {
   window.dispatchEvent(new CustomEvent('ptit:toast', { detail: { message: 'Đã đăng xuất.', type: 'info' } }))
 }
 
+function ScrollToTop() {
+  const { pathname, hash } = useLocation()
+  useEffect(() => {
+    if (hash) {
+      const target = document.getElementById(hash.slice(1))
+      if (target) { target.scrollIntoView(); return }
+    }
+    window.scrollTo(0, 0)
+    window.dispatchEvent(new CustomEvent('ptit:reveal-header'))
+  }, [pathname, hash])
+  return null
+}
+
 function AppRoutes() {
   const { user } = useShop()
   return <Routes>
@@ -142,6 +159,9 @@ function AppRoutes() {
       <Route index element={<HomePage />} />
       <Route path="search" element={<SearchPage />} />
       <Route path="search.html" element={<SearchPage />} />
+      <Route path="cart" element={<CartPage />} />
+      <Route path="checkout" element={<CheckoutPage />} />
+      <Route path="orders" element={<OrdersPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Route>
     <Route path="admin/login" element={user?.role === 'Admin' ? <Navigate to="/admin" replace /> : user?.role === 'Customer' ? <Navigate to="/" replace /> : <><AdminPage /><ToastStack /></>} />
@@ -151,5 +171,5 @@ function AppRoutes() {
 }
 
 export default function App() {
-  return <ShopProvider><BrowserRouter><AppRoutes /></BrowserRouter></ShopProvider>
+  return <ShopProvider><BrowserRouter><ScrollToTop /><AppRoutes /></BrowserRouter></ShopProvider>
 }

@@ -10,9 +10,10 @@ using PtitShop.Api.Services;
 var frontendRoot = new[]
     {
         Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "..", "PtitShop.Web", "dist")),
-        Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "PtitShop.Web", "dist"))
+        Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "PtitShop.Web", "dist")),
+        Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "wwwroot"))
     }
-    .FirstOrDefault(Directory.Exists);
+    .FirstOrDefault(path => Directory.Exists(path) && File.Exists(Path.Combine(path, "index.html")));
 
 var builder = WebApplication.CreateBuilder(args);
 
