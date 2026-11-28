@@ -27,7 +27,7 @@ export function ProductCard({ product, openProduct }) {
       <div className="spec-chips">{(product.highlightSpecs || []).slice(0, 3).map(spec => <span className="spec-chip" key={`${spec.fieldName}-${spec.value}`}>{spec.fieldName}: <b>{spec.value}</b></span>)}</div>
       <div className="price-row"><span className="price-current">{money(product.price)}</span>{discount > 0 && <del className="price-old">{money(product.originalPrice)}</del>}</div>
       <div className="product-substats"><span>{product.ppScore ? <>P/P: <b>{Number(product.ppScore).toFixed(2)}</b></> : ''}</span><span>Đã bán: {Number(product.soldUnits || 0).toLocaleString('vi-VN')}</span></div>
-      {!admin && <div className="product-actions"><Button className="btn btn-primary btn-sm" onClick={add}><ShoppingCart size={15} /> Thêm giỏ</Button><Button variant="outline" className={`btn btn-sm ${compareIds.includes(product.id) ? 'btn-secondary' : 'btn-outline'}`} onClick={() => { toggleCompare(product.id); window.dispatchEvent(new CustomEvent('ptit:reveal-header')) }}><GitCompareArrows size={15} />{compareIds.includes(product.id) ? 'Đã chọn' : 'So sánh'}</Button></div>}
+      {!admin && <div className="product-actions"><Button className="btn btn-primary btn-sm" onClick={add}><ShoppingCart size={15} /> Thêm giỏ</Button><Button variant="outline" className={`btn btn-sm ${compareIds.includes(product.id) ? 'btn-secondary' : 'btn-outline'}`} onClick={() => { toggleCompare(product.id, product.categoryId); window.dispatchEvent(new CustomEvent('ptit:reveal-header')) }}><GitCompareArrows size={15} />{compareIds.includes(product.id) ? 'Đã chọn' : 'So sánh'}</Button></div>}
     </div>
   </article>
 }

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-labelledby="title desc">
+  <title id="title">PTIT Home</title>
+  <desc id="desc">Biểu tượng ngôi nhà cách điệu với chữ P</desc>
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e11d48"/><stop offset="1" stop-color="#702238"/></linearGradient></defs>
+  <rect width="96" height="96" rx="24" fill="url(#bg)"/>
+  <path d="M20 44 48 21l28 23v29a5 5 0 0 1-5 5H25a5 5 0 0 1-5-5V44Z" fill="#fff" opacity=".97"/>
+  <path d="m16 45 32-27 32 27" fill="none" stroke="#f0cb8c" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M39 68V45h13c8 0 12 4 12 10s-4 10-12 10h-5v3m5-17h-5v8h5c3 0 5-1 5-4s-2-4-5-4Z" fill="#702238"/>
+  <circle cx="72" cy="27" r="5" fill="#f0cb8c"/>
+</svg>

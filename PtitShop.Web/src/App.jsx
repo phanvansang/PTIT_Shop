@@ -10,6 +10,7 @@ import { SearchPage } from '@/pages/SearchPage'
 import { CheckoutPage } from '@/pages/CheckoutPage'
 import { OrdersPage } from '@/pages/OrdersPage'
 import { CartPage } from '@/pages/CartPage'
+import { PolicyPage } from '@/pages/PolicyPage'
 import { ShopDialogs } from '@/components/ShopDialogs'
 import { ToastStack } from '@/components/ToastStack'
 
@@ -20,6 +21,7 @@ function StoreLayout() {
   const [categories, setCategories] = useState([])
   const [categoryMenuOpen, setCategoryMenuOpen] = useState(false)
   const [authReturnTo, setAuthReturnTo] = useState('')
+  const [announcementVisible, setAnnouncementVisible] = useState(() => sessionStorage.getItem('ptit_announcement_hidden_v1') !== '1')
   const { user, logout, cart, compareIds, request } = useShop()
   const navigate = useNavigate()
   const location = useLocation()
@@ -81,10 +83,10 @@ function StoreLayout() {
   }, [location.pathname, location.search, openProduct])
 
   return <div className="store-app">
-    <div className="announcement-bar"><span className="announcement-campaign">ƯU ĐÃI PTIT HOME</span><strong>Ngày hội tiện nghi</strong><span className="announcement-copy">Giá tốt đang có trên nhiều sản phẩm gia dụng</span><Link to="/search">Khám phá ngay <span aria-hidden="true">→</span></Link></div>
+    {announcementVisible && <div className="announcement-bar"><span className="announcement-campaign">ƯU ĐÃI PTIT HOME</span><strong>Ngày hội tiện nghi</strong><span className="announcement-copy">Giá tốt đang có trên nhiều sản phẩm gia dụng</span><Link to="/search">Khám phá ngay <span aria-hidden="true">→</span></Link><button type="button" className="announcement-close" aria-label="Đóng thông báo ưu đãi PTIT Home" onClick={() => { sessionStorage.setItem('ptit_announcement_hidden_v1', '1'); setAnnouncementVisible(false) }}><X size={16} /></button></div>}
     <header className="navbar">
       <div className="navbar-inner">
-        <Link to="/" className="brand-logo" aria-label="PTIT Home, trang chủ"><span className="brand-mark">P</span><span className="brand-copy"><span className="brand-name">PTIT</span><span className="brand-name-sub">HOME</span><small>ĐỒ GIA DỤNG &amp; ĐIỆN MÁY</small></span></Link>
+        <Link to="/" className="brand-logo" aria-label="PTIT Home, trang chủ"><img className="brand-mark brand-logo-image" src="/ptit-home-logo.svg" alt="" /><span className="brand-copy"><span className="brand-name">PTIT</span><span className="brand-name-sub">HOME</span><small>ĐỒ GIA DỤNG &amp; ĐIỆN MÁY</small></span></Link>
         <Button type="button" className="header-category-trigger" aria-expanded={categoryMenuOpen} aria-controls="headerCategoryPanel" onClick={() => setCategoryMenuOpen(value => !value)}><Menu size={19} /><span>Danh mục</span></Button>
         <form className="search-box" onSubmit={submitSearch} role="search" aria-label="Tìm sản phẩm">
           <Search className="search-icon" aria-hidden="true" size={19} />
@@ -109,7 +111,12 @@ function StoreLayout() {
     </header>
     {categoryMenuOpen && <div className="category-nav-layer"><button type="button" className="category-nav-scrim" aria-label="Đóng danh mục" onClick={() => setCategoryMenuOpen(false)} /><aside className="category-nav-panel" id="headerCategoryPanel" role="dialog" aria-modal="true" aria-labelledby="headerCategoryTitle"><header className="category-nav-header"><div><span className="section-kicker">PTIT SHOP</span><h2 id="headerCategoryTitle">Danh mục sản phẩm</h2></div><button type="button" className="category-nav-close" aria-label="Đóng danh mục" onClick={() => setCategoryMenuOpen(false)}><X size={20} /></button></header><nav className="category-nav-list" aria-label="Danh sách danh mục"><button type="button" className="category-nav-item" onClick={() => { setCategoryMenuOpen(false); navigate('/search') }}><span className="category-nav-icon"><LayoutGrid size={19} /></span><strong>Tất cả sản phẩm</strong></button>{categories.map(category => { const Icon = categoryIconFor(category.name); return <button type="button" key={category.id} className="category-nav-item" onClick={() => { setCategoryMenuOpen(false); navigate(`/search?categoryId=${encodeURIComponent(category.id)}`) }}><span className="category-nav-icon"><Icon size={19} /></span><strong>{category.name}</strong><span>{Number(category.productCount || 0).toLocaleString('vi-VN')}</span></button> })}</nav></aside></div>}
     <main><Outlet context={ui} /></main>
-    <footer className="store-footer"><span>PTIT HOME</span><small>Đồ gia dụng chọn lọc · Mua sắm an tâm</small></footer>
+    <footer className="store-footer">
+      <div className="footer-brand"><img className="footer-logo" src="/ptit-home-logo.svg" alt="PTIT Home" /><div><strong>PTIT HOME</strong><p>Đồ gia dụng chọn lọc · Mua sắm an tâm</p><small>Giải pháp tiện nghi cho mọi gia đình Việt.</small></div></div>
+      <div className="footer-column"><h3>Liên hệ</h3><a href="tel:19001234">Hotline: 1900 1234</a><a href="mailto:care@ptithome.vn">care@ptithome.vn</a><span>08:00 – 22:00, mỗi ngày</span></div>
+      <div className="footer-column"><h3>Hỗ trợ khách hàng</h3><Link to="/search">Tìm sản phẩm</Link><Link to="/cart">Giỏ hàng</Link><Link to="/orders">Tra cứu đơn hàng</Link></div>
+      <div className="footer-column"><h3>Quy định</h3><Link to="/policies/purchase">Chính sách mua hàng</Link><Link to="/policies/shipping">Giao hàng &amp; đổi trả</Link><Link to="/policies/privacy">Bảo mật thông tin</Link></div>
+    </footer>
     <ShopDialogs {...ui} authReturnTo={authReturnTo} clearAuthReturnTo={() => setAuthReturnTo('')} />
     <ToastStack />
   </div>
@@ -162,6 +169,7 @@ function AppRoutes() {
       <Route path="cart" element={<CartPage />} />
       <Route path="checkout" element={<CheckoutPage />} />
       <Route path="orders" element={<OrdersPage />} />
+      <Route path="policies/:policy" element={<PolicyPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Route>
     <Route path="admin/login" element={user?.role === 'Admin' ? <Navigate to="/admin" replace /> : user?.role === 'Customer' ? <Navigate to="/" replace /> : <><AdminPage /><ToastStack /></>} />

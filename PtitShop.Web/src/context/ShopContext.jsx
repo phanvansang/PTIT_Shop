@@ -130,14 +130,28 @@ export function ShopProvider({ children }) {
     return empty
   }, [token, user])
 
-  const toggleCompare = useCallback(id => {
+  const toggleCompare = useCallback((id, categoryId = null) => {
     const productId = Number(id)
+    const normalizedCategoryId = categoryId == null ? null : Number(categoryId)
     let next
     if (compareIds.includes(productId)) {
       next = compareIds.filter(item => item !== productId)
+      const selectedCategories = JSON.parse(localStorage.getItem('ptit_compare_categories') || '{}')
+      delete selectedCategories[String(productId)]
+      localStorage.setItem('ptit_compare_categories', JSON.stringify(selectedCategories))
       notify('Đã bỏ khỏi danh sách so sánh.', 'info')
     } else {
       if (compareIds.length >= 4) { notify('Chỉ so sánh tối đa 4 sản phẩm.', 'error'); return }
+      if (normalizedCategoryId != null) {
+        const selectedCategories = JSON.parse(localStorage.getItem('ptit_compare_categories') || '{}')
+        const existingCategoryId = compareIds.length > 0 ? selectedCategories[String(compareIds[0])] : null
+        if (existingCategoryId != null && Number(existingCategoryId) !== normalizedCategoryId) {
+          notify('Chỉ có thể so sánh các sản phẩm cùng danh mục.', 'error')
+          return
+        }
+        selectedCategories[String(productId)] = normalizedCategoryId
+        localStorage.setItem('ptit_compare_categories', JSON.stringify(selectedCategories))
+      }
       next = [...compareIds, productId]
       notify('Đã thêm vào danh sách so sánh.')
     }

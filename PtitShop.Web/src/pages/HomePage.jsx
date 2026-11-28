@@ -13,18 +13,21 @@ export function HomePage() {
   const [products, setProducts] = useState([])
   const [ranked, setRanked] = useState([])
   const [deals, setDeals] = useState([])
+  const [dealProducts, setDealProducts] = useState([])
   const [total, setTotal] = useState(0)
   const [pages, setPages] = useState(1)
   const [filters, setFilters] = useState({ categoryId: '' })
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [scrollToProducts, setScrollToProducts] = useState(false)
 
   useEffect(() => {
     Promise.all([request('/api/categories'), request('/api/products/top-ranked?limit=4'), request('/api/products?page=1&pageSize=100&sortBy=sold')])
       .then(([cats, top, all]) => {
         setCategories(cats); setRanked(top)
         setDeals((all.items || []).filter(item => item.originalPrice > item.price && item.price > 0).sort((a, b) => ((b.originalPrice-b.price)/b.originalPrice)-((a.originalPrice-a.price)/a.originalPrice)).slice(0, 4))
+        setDealProducts((all.items || []).filter(item => item.originalPrice > item.price && item.price > 0).sort((a, b) => ((b.originalPrice-b.price)/b.originalPrice)-((a.originalPrice-a.price)/a.originalPrice)).slice(0, 8))
       }).catch(err => notify(`Không thể tải dữ liệu: ${err.message}`, 'error'))
   }, [request, notify])
 
@@ -39,8 +42,22 @@ export function HomePage() {
     return () => { live = false }
   }, [query, request])
 
+  useEffect(() => {
+    if (!scrollToProducts || loading) return
+    window.setTimeout(() => {
+      const heading = document.querySelector('.catalog-heading')
+      if (heading) window.scrollTo({ top: Math.max(0, window.scrollY + heading.getBoundingClientRect().top - 24), behavior: 'smooth' })
+    }, 80)
+    setScrollToProducts(false)
+  }, [scrollToProducts, loading, products])
+
   function setFilter(key, value) { setPage(1); setFilters(current => ({ ...current, [key]: value })) }
-  function chooseCategory(categoryId) { setFilter('categoryId', categoryId); window.setTimeout(() => document.getElementById('productGrid')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80) }
+  function chooseCategory(categoryId) { setFilter('categoryId', categoryId); setScrollToProducts(true) }
+  function changePage(nextPage) { setPage(nextPage); setScrollToProducts(true) }
+  function pageNumbers() {
+    const values = new Set([1, pages, page - 1, page, page + 1])
+    return [...values].filter(value => value >= 1 && value <= pages).sort((a, b) => a - b)
+  }
   function categoryIcon(name) {
     const value = name.toLocaleLowerCase('vi-VN')
     if (/điều hòa|máy lạnh/.test(value)) return AirVent
@@ -74,8 +91,8 @@ export function HomePage() {
           {promoTiles.map(({ icon: Icon, title, detail, href, category }) => <a className="promo-shortcut" href={href} key={title} onClick={event => { if (category) { const match = categories.find(item => category.test(item.name)); if (match) { event.preventDefault(); chooseCategory(String(match.id)) } } }}><span className="promo-shortcut-icon"><Icon size={22} strokeWidth={1.9} /></span><span><strong>{title}</strong><small>{detail}</small></span><ArrowRight className="promo-shortcut-arrow" size={16} aria-hidden="true" /></a>)}
         </div>
         <div className="promo-banner-grid">
-          {[{ label: 'DEAL GIA DỤNG', title: 'Nhà tiện nghi, giá dễ chịu', copy: 'Khám phá các sản phẩm đang có mức giá tốt.', product: deals[0], icon: Home, theme: 'red' }, { label: 'GỢI Ý CHO GIAN BẾP', title: 'Chọn món hợp nhà', copy: 'Tìm thiết bị thiết thực cho căn bếp mỗi ngày.', product: deals.find(item => /nồi|bếp|máy xay/i.test(item.name)) || deals[1], icon: CookingPot, theme: 'light' }].map(({ icon: BannerIcon, ...banner }) => <article className={`promo-banner promo-banner-${banner.theme}`} key={banner.label}>
-            <div className="promo-banner-copy"><span className="promo-banner-label">{banner.label}</span><h2>{banner.title}</h2><p>{banner.copy}</p><Button size="sm" variant={banner.theme === 'red' ? 'secondary' : 'default'} onClick={() => banner.product ? openProduct(banner.product.id) : exploreProducts()}>{banner.product ? 'Xem sản phẩm' : 'Khám phá sản phẩm'} <ArrowRight size={15} /></Button></div>
+          {[{ label: 'DEAL GIA DỤNG', title: 'Nhà tiện nghi, giá dễ chịu', copy: 'Khám phá nhiều sản phẩm đang có mức giá tốt.', products: dealProducts.slice(0, 4), icon: Home, theme: 'red' }, { label: 'GỢI Ý CHO GIAN BẾP', title: 'Chọn món hợp nhà', copy: 'Tìm nhiều thiết bị thiết thực cho căn bếp mỗi ngày.', products: dealProducts.filter(item => /nồi|bếp|máy xay|lò|chảo/i.test(item.name)).slice(0, 4), icon: CookingPot, theme: 'light' }].map(({ icon: BannerIcon, products, ...banner }) => <article className={`promo-banner promo-banner-${banner.theme}`} key={banner.label}>
+            <div className="promo-banner-copy"><span className="promo-banner-label">{banner.label}</span><h2>{banner.title}</h2><p>{banner.copy}</p><div className="promo-banner-products">{(products.length ? products : dealProducts.slice(0, 4)).map(product => <button type="button" key={product.id} className="promo-mini-product" onClick={() => openProduct(product.id)}><span>{product.imageUrl ? <img src={product.imageUrl} alt="" loading="lazy" /> : <BannerIcon size={22} />}</span><strong>{product.name}</strong><b>{money(product.price)}</b></button>)}</div></div>
             <div className="promo-banner-art" aria-hidden="true"><div className="promo-banner-fallback"><BannerIcon size={82} strokeWidth={1.4} /></div><span className="promo-banner-orbit" /></div>
           </article>)}
         </div>
@@ -98,9 +115,8 @@ export function HomePage() {
       {deals.length > 0 && <section className="deal-section" id="dealSection"><div className="section-heading deal-heading"><div><span className="section-kicker">GIÁ ĐANG TỐT HƠN GIÁ NIÊM YẾT</span><h2>Ưu đãi theo giá sản phẩm</h2></div><button className="deal-link" onClick={() => document.getElementById('productGrid')?.scrollIntoView({ behavior: 'smooth' })}>Xem tất cả <ArrowRight size={16} /></button></div><div className="deal-grid">{deals.map(product => <article className="deal-card" key={product.id}><button className="deal-image" onClick={() => openProduct(product.id)}>{product.imageUrl ? <img src={product.imageUrl} alt={product.name} loading="lazy" /> : <span>Hình ảnh đang cập nhật</span>}<span className="discount-badge">-{Math.round((product.originalPrice-product.price)/product.originalPrice*100)}%</span></button><div className="deal-card-body"><span className="deal-brand">{product.brandName || product.categoryName}</span><button className="deal-title" onClick={() => openProduct(product.id)}>{product.name}</button><div className="deal-prices"><b>{money(product.price)}</b><del>{money(product.originalPrice)}</del></div><Button size="sm" onClick={() => openProduct(product.id)}>Xem ưu đãi</Button></div></article>)}</div></section>}
       {ranked.length > 0 && <section className="top-ranked-section" id="topRankedSection"><div className="section-heading"><div><span className="section-kicker">GỢI Ý TỪ BẢNG XẾP HẠNG</span><h2>Sản phẩm nổi bật</h2></div><a className="deal-link" href="#productGrid">Khám phá danh sách <ArrowRight size={16} /></a></div><div className="top-ranked-grid">{ranked.map((item, index) => <article className="top-ranked-card" key={item.id}><button className="top-ranked-image" onClick={() => openProduct(item.id)}>{item.imageUrl ? <img src={item.imageUrl} alt={item.name} loading="lazy" /> : <span>Chưa có ảnh</span>}<span className="top-ranked-number">0{index + 1}</span></button><div className="top-ranked-info"><span>{item.categoryName} · {item.brandName || 'Đồ gia dụng'}</span><button onClick={() => openProduct(item.id)}>{item.name}</button><b>{money(item.price)}</b><small>{item.score != null ? `Điểm kỹ thuật ${Number(item.score).toFixed(1)}` : 'Xếp hạng sản phẩm'}</small></div></article>)}</div></section>}
       <section className="shop-benefits" id="shopBenefits"><div><span className="benefit-icon"><CheckCircle2 size={19} /></span><span><b>Thông tin minh bạch</b><small>Giá và thông số rõ ràng</small></span></div><div><span className="benefit-icon"><Scale size={19} /></span><span><b>So sánh dễ dàng</b><small>Chọn thiết bị phù hợp</small></span></div><div><span className="benefit-icon"><ShoppingBag size={19} /></span><span><b>Đặt hàng trực tuyến</b><small>Theo dõi đơn trong tài khoản</small></span></div></section>
-      <div className="section-heading catalog-heading"><div><span className="section-kicker">THÔNG TIN RÕ RÀNG, DỄ SO SÁNH</span><h2>Sản phẩm gia dụng</h2></div><p className="result-summary">Hiển thị {products.length} / {total.toLocaleString('vi-VN')} sản phẩm</p></div>
+      <div className="section-heading catalog-heading"><div><span className="section-kicker">THÔNG TIN RÕ RÀNG, DỄ SO SÁNH</span><h2>Sản phẩm gia dụng</h2></div><div className="catalog-meta">{pages > 1 && <div className="catalog-pagination" aria-label="Phân trang sản phẩm"><button type="button" className="catalog-page-arrow" disabled={page <= 1} onClick={() => changePage(page - 1)} aria-label="Trang trước"><ChevronLeft size={14} /></button>{pageNumbers().map(number => <button type="button" key={number} className={`catalog-page-number ${page === number ? 'active' : ''}`} onClick={() => changePage(number)} aria-label={`Trang ${number}`} aria-current={page === number ? 'page' : undefined}>{number}</button>)}<button type="button" className="catalog-page-arrow" disabled={page >= pages} onClick={() => changePage(page + 1)} aria-label="Trang sau"><ChevronRight size={14} /></button></div>}</div></div>
       {error && <p className="search-error">{error}</p>}{loading ? <div className="loading-state">Đang tải sản phẩm…</div> : products.length ? <div className="product-grid" id="productGrid">{products.map(product => <ProductCard key={product.id} product={product} openProduct={openProduct} />)}</div> : <div className="empty-state">Không tìm thấy sản phẩm phù hợp.</div>}
-      {pages > 1 && <div className="pagination"><Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}><ChevronLeft size={15} /> Trước</Button><span>Trang {page} / {pages}</span><Button variant="outline" size="sm" disabled={page >= pages} onClick={() => setPage(page + 1)}>Sau <ChevronRight size={15} /></Button></div>}
     </div>
   </>
 }

@@ -53,11 +53,11 @@ function AuthDialog({ open, close, request, acceptSession, notify, authReturnTo,
   }
   return <Modal open={open} onOpenChange={value => { if (!value) dismiss() }} title="Đăng nhập PTIT Shop" description="Đăng nhập hoặc tạo tài khoản để đặt hàng và theo dõi đơn mua." size="auth-dialog">
     <div className="auth-tabs"><Button variant={tab === 'login' ? 'default' : 'outline'} onClick={() => { setTab('login'); setError('') }}>Đăng nhập</Button><Button variant={tab === 'register' ? 'default' : 'outline'} onClick={startRegistration}>Đăng ký</Button></div>
-    <form className="shop-form" onSubmit={submit} autoComplete={tab === 'register' ? 'off' : undefined}>
-      {tab === 'register' && <><label>Họ và tên<Input name="fullName" value={fields.fullName} onChange={update} autoComplete="off" required /></label><label>Tên đăng nhập<Input name="username" value={fields.username} onChange={update} autoComplete="off" minLength={3} required /></label><label>Email<Input name="email" type="email" value={fields.email} onChange={update} autoComplete="off" required /></label></>}
+    <form className="shop-form" onSubmit={submit} autoComplete="on">
+      {tab === 'register' && <><label>Họ và tên<Input autoComplete="name" required /></label><label>Tên đăng nhập<Input name="username" value={fields.username} onChange={update} autoComplete="username" minLength={3} required /></label><label>Email<Input name="email" type="email" value={fields.email} onChange={update} autoComplete="email" required /></label></>}
       {tab === 'login' && <label>Tên đăng nhập hoặc Email<Input name="usernameOrEmail" value={fields.usernameOrEmail} onChange={update} autoComplete="username" required /></label>}
-      <label>Mật khẩu<Input name="password" type="password" value={fields.password} onChange={update} autoComplete={tab === 'login' ? 'current-password' : 'off'} minLength={tab === 'register' ? 6 : undefined} required /></label>
-      {tab === 'register' && <label>Số điện thoại<Input name="phone" value={fields.phone} onChange={update} autoComplete="off" /></label>}
+      <label>Mật khẩu<Input name="password" type="password" value={fields.password} onChange={update} autoComplete={tab === 'login' ? 'current-password' : 'new-password'} minLength={tab === 'register' ? 6 : undefined} required /></label>
+      {tab === 'register' && <label>Số điện thoại<Input name="phone" type="tel" value={fields.phone} onChange={update} autoComplete="tel" /></label>}
       {error && <p className="form-error" role="alert">{error}</p>}
       <Button type="submit" disabled={busy} className="btn btn-primary auth-submit">{busy && <LoaderCircle className="spin" size={17} />}{tab === 'login' ? 'Đăng nhập' : 'Tạo tài khoản'}</Button>
     </form>
@@ -111,7 +111,7 @@ function ProductDialog({ open, productId, close, request, compareIds, toggleComp
           <div className="detail-price">{money(product.price)} {product.originalPrice > product.price && <del>{money(product.originalPrice)}</del>}</div>
           <p>{product.description}</p>
           <p className="detail-stock">{product.stockQuantity > 0 ? `Còn ${product.stockQuantity} sản phẩm` : 'Tạm hết hàng'} · Đã bán {Number(product.soldUnits || 0).toLocaleString('vi-VN')}</p>
-          <div className="detail-actions"><Button onClick={() => addToCart(product)}><ShoppingCart size={17} /> Thêm vào giỏ hàng</Button><Button variant="outline" onClick={() => toggleCompare(product.id)}>{compareIds.includes(product.id) ? 'Đã chọn so sánh' : 'Thêm so sánh'}</Button></div>
+          <div className="detail-actions"><Button onClick={() => addToCart(product)}><ShoppingCart size={17} /> Thêm vào giỏ hàng</Button><Button variant="outline" onClick={() => toggleCompare(product.id, product.categoryId)}>{compareIds.includes(product.id) ? 'Đã chọn so sánh' : 'Thêm so sánh'}</Button>{product.retailerUrl && <a className="btn btn-soft" href={product.retailerUrl} target="_blank" rel="noreferrer">Nguồn sản phẩm</a>}</div>
         </div>
       </div>
       {metrics.length > 0 && <div className="metric-grid">{metrics.map(metric => <div className="metric-box" key={metric.label}><div className="val">{metric.value}</div><div className="lbl">{metric.label}</div></div>)}</div>}
@@ -155,12 +155,23 @@ function CompareDialog({ open, close, request, compareIds, setCompareIds, notify
   const fields = [...new Set(items.flatMap(item => (item.specs || []).map(spec => spec.fieldName)))].slice(0, 12)
   function remove(id) {
     const next = compareIds.filter(item => item !== id)
+    const selectedCategories = JSON.parse(localStorage.getItem('ptit_compare_categories') || '{}')
+    delete selectedCategories[String(id)]
+    localStorage.setItem('ptit_compare_categories', JSON.stringify(selectedCategories))
     localStorage.setItem('ptit_compare', JSON.stringify(next)); setCompareIds(next)
     if (!next.length) notify('Danh sách so sánh đã được xóa.', 'info')
   }
+  function clearAll() {
+    localStorage.removeItem('ptit_compare')
+    localStorage.removeItem('ptit_compare_categories')
+    setCompareIds([])
+    setItems([])
+    notify('Đã xóa toàn bộ sản phẩm so sánh.', 'info')
+  }
   return <Modal open={open} onOpenChange={value => { if (!value) close() }} title="So sánh sản phẩm" size="compare-dialog">
     {error && <p className="form-error">{error}</p>}
-    {!compareIds.length ? <p className="empty-state">Chưa chọn sản phẩm nào để so sánh. Chọn sản phẩm từ danh sách để bắt đầu.</p> : <div className="table-scroll"><table className="data-table"><thead><tr><th>Tiêu chí</th>{items.map(item => <th key={item.id}><div>{item.name}</div><button className="link-button" onClick={() => remove(item.id)}>Bỏ chọn</button></th>)}</tr></thead><tbody>{[['Giá bán', p => money(p.price)], ['Danh mục', p => p.categoryName], ['Thương hiệu', p => p.brandName || '—'], ['Điểm kỹ thuật', p => p.score ?? '—'], ['P/P', p => p.ppScore ?? '—'], ['Xếp hạng', p => p.rank ? `#${p.rank}` : '—']].concat(fields.map(field => [field, p => p.specs?.find(s => s.fieldName === field)?.value || '—'])).map(([label, get]) => <tr key={label}><th>{label}</th>{items.map(item => <td key={item.id}>{get(item)}</td>)}</tr>)}</tbody></table></div>}
+    {!!compareIds.length && <div className="compare-toolbar"><strong>{compareIds.length} sản phẩm đã chọn</strong><button type="button" className="compare-clear-button" onClick={clearAll}>Xóa tất cả</button></div>}
+    {!compareIds.length ? <p className="empty-state">Chưa chọn sản phẩm nào để so sánh. Chọn sản phẩm từ danh sách để bắt đầu.</p> : <div className="table-scroll"><table className="data-table"><thead><tr><th>Tiêu chí</th>{items.map(item => <th key={item.id}><div>{item.name}</div><button type="button" className="compare-remove-button" aria-label={`Xóa ${item.name} khỏi danh sách so sánh`} onClick={() => remove(item.id)}>× Xóa</button></th>)}</tr></thead><tbody>{[['Giá bán', p => money(p.price)], ['Danh mục', p => p.categoryName], ['Thương hiệu', p => p.brandName || '—'], ['Điểm kỹ thuật', p => p.score ?? '—'], ['P/P', p => p.ppScore ?? '—'], ['Xếp hạng', p => p.rank ? `#${p.rank}` : '—']].concat(fields.map(field => [field, p => p.specs?.find(s => s.fieldName === field)?.value || '—'])).map(([label, get]) => <tr key={label}><th>{label}</th>{items.map(item => <td key={item.id}>{get(item)}</td>)}</tr>)}</tbody></table></div>}
   </Modal>
 }
 

@@ -197,8 +197,11 @@ public class ProductsController : ControllerBase
             .Include(p => p.ScoreMetrics.OrderBy(m => m.DisplayOrder))
             .Include(p => p.Reviews)
                 .ThenInclude(r => r.User)
-            .Where(p => idList.Contains(p.Id))
+            .Where(p => idList.Contains(p.Id) && p.IsActive)
             .ToListAsync();
+
+        if (products.Count > 1 && products.Select(p => p.CategoryId).Distinct().Count() > 1)
+            return BadRequest(new { message = "Chỉ có thể so sánh các sản phẩm cùng danh mục." });
 
         return Ok(products.Select(MapDetail).ToList());
     }
