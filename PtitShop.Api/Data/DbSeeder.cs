@@ -98,6 +98,7 @@ public class DbSeeder
             if (sku.Length > 195) sku = sku[..195];
 
             var imageUrl = Truncate(GetImageUrl(item), 495);
+            var galleryImages = GetGalleryImages(item);
             if (existingProductsBySku.TryGetValue(sku, out var existingProduct))
             {
                 if (string.IsNullOrWhiteSpace(existingProduct.ImageUrl) && !string.IsNullOrWhiteSpace(imageUrl))
@@ -105,6 +106,8 @@ public class DbSeeder
                     existingProduct.ImageUrl = imageUrl;
                     imagesUpdated++;
                 }
+                if (existingProduct.Images.Count == 0)
+                    AddGalleryImages(existingProduct, galleryImages);
                 continue;
             }
 
@@ -202,6 +205,7 @@ public class DbSeeder
                 IsFeatured = rank is <= 3 && score >= 65,
                 CheckedOn = GetString(item, "checked_on") ?? GetString(item, "board_updated_on")
             };
+            AddGalleryImages(product, galleryImages);
 
             // Add ranking_specs
             int specOrder = 1;
@@ -308,6 +312,33 @@ public class DbSeeder
 
         return new ImportResult(categoriesAdded, brandsAdded, productsAdded,
             $"Đã import thành công {productsAdded} sản phẩm, {categoriesAdded} danh mục, {brandsAdded} thương hiệu.");
+    }
+
+    private static void AddGalleryImages(Product product, IReadOnlyList<JsonElement> images)
+    {
+        for (var index = 0; index < images.Count; index++)
+        {
+            var image = images[index];
+            var url = GetString(image, "url") ?? GetString(image, "image_url");
+            if (string.IsNullOrWhiteSpace(url)) continue;
+            product.Images.Add(new ProductImage
+            {
+                Url = Truncate(url, 495)!,
+                SourceUrl = Truncate(GetString(image, "source_url"), 495),
+                FileName = Truncate(GetString(image, "filename"), 245),
+                ContentType = Truncate(GetString(image, "content_type"), 45),
+                Width = GetInt(image, "width"),
+                Height = GetInt(image, "height"),
+                DisplayOrder = index + 1
+            });
+        }
+    }
+
+    private static IReadOnlyList<JsonElement> GetGalleryImages(JsonElement item)
+    {
+        if (item.TryGetProperty("images", out var images) && images.ValueKind == JsonValueKind.Array)
+            return images.EnumerateArray().ToList();
+        return Array.Empty<JsonElement>();
     }
 
     private static bool IsNoiseSpec(string field, string value)

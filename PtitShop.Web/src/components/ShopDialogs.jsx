@@ -145,7 +145,8 @@ function CartDialog({ open, close, user, cart, updateCartItem, clearCart, notify
   </Modal>
 }
 
-function CompareDialog({ open, close, request, compareIds, setCompareIds, notify }) {
+function CompareDialog({ open, close, request, compareIds, setCompareIds, notify, addProductToCart }) {
+  const navigate = useNavigate()
   const [items, setItems] = useState([])
   const [error, setError] = useState('')
   useEffect(() => {
@@ -165,6 +166,9 @@ function CompareDialog({ open, close, request, compareIds, setCompareIds, notify
     localStorage.setItem('ptit_compare', JSON.stringify(next)); setCompareIds(next)
     if (!next.length) notify('Danh sách so sánh đã được xóa.', 'info')
   }
+  async function addToCart(item) {
+    try { await addProductToCart(item); notify(`Đã thêm vào giỏ hàng: ${item.name}`) } catch (err) { notify(err.message, 'error') }
+  }
   function clearAll() {
     localStorage.removeItem('ptit_compare')
     localStorage.removeItem('ptit_compare_categories')
@@ -175,7 +179,7 @@ function CompareDialog({ open, close, request, compareIds, setCompareIds, notify
   return <Modal open={open} onOpenChange={value => { if (!value) close() }} title="So sánh sản phẩm" size="compare-dialog">
     {error && <p className="form-error">{error}</p>}
     {!!compareIds.length && <div className="compare-toolbar"><strong>{compareIds.length} sản phẩm đã chọn</strong><button type="button" className="compare-clear-button" onClick={clearAll}>Xóa tất cả</button></div>}
-    {!compareIds.length ? <p className="empty-state">Chưa chọn sản phẩm nào để so sánh. Chọn sản phẩm từ danh sách để bắt đầu.</p> : <div className="table-scroll"><table className="data-table"><thead><tr><th>Tiêu chí</th>{items.map(item => <th key={item.id}><div>{item.name}</div><button type="button" className="compare-remove-button" aria-label={`Xóa ${item.name} khỏi danh sách so sánh`} onClick={() => remove(item.id)}>× Xóa</button></th>)}</tr></thead><tbody>{[['Giá bán', p => money(p.price)], ['Danh mục', p => p.categoryName], ['Thương hiệu', p => p.brandName || '—'], ['Điểm kỹ thuật', p => p.score ?? '—'], ['P/P', p => p.ppScore ?? '—'], ['Xếp hạng', p => p.rank ? `#${p.rank}` : '—']].concat(fields.map(field => [field, p => p.specs?.find(s => s.fieldName === field)?.value || '—'])).map(([label, get]) => <tr key={label}><th>{label}</th>{items.map(item => <td key={item.id}>{get(item)}</td>)}</tr>)}</tbody></table></div>}
+    {!compareIds.length ? <p className="empty-state">Chưa chọn sản phẩm nào để so sánh. Chọn sản phẩm từ danh sách để bắt đầu.</p> : <div className="table-scroll"><table className="data-table"><thead><tr><th>Tiêu chí</th>{items.map(item => <th key={item.id}><button type="button" className="compare-product-link" onClick={() => { close(); navigate(`/products/${item.id}`) }}>{item.name}</button><div className="compare-product-actions"><button type="button" className="compare-add-cart-button" onClick={() => addToCart(item)}><ShoppingCart size={14} /> Thêm giỏ</button><button type="button" className="compare-remove-button" aria-label={`Xóa ${item.name} khỏi danh sách so sánh`} onClick={() => remove(item.id)}>× Xóa</button></div></th>)}</tr></thead><tbody>{[['Giá bán', p => money(p.price)], ['Danh mục', p => p.categoryName], ['Thương hiệu', p => p.brandName || '—'], ['Điểm kỹ thuật', p => p.score ?? '—'], ['P/P', p => p.ppScore ?? '—'], ['Xếp hạng', p => p.rank ? `#${p.rank}` : '—']].concat(fields.map(field => [field, p => p.specs?.find(s => s.fieldName === field)?.value || '—'])).map(([label, get]) => <tr key={label}><th>{label}</th>{items.map(item => <td key={item.id}>{get(item)}</td>)}</tr>)}</tbody></table></div>}
   </Modal>
 }
 
@@ -227,7 +231,7 @@ export function ShopDialogs({ modal, setModal, productId, setProductId, authRetu
     <AuthDialog open={modal === 'auth'} close={() => { close(); clearAuthReturnTo() }} request={request} acceptSession={acceptSession} notify={notify} authReturnTo={authReturnTo} clearAuthReturnTo={clearAuthReturnTo} />
     <ProductDialog open={modal === 'detail'} productId={productId} close={() => { close(); setProductId(null) }} request={request} compareIds={compareIds} toggleCompare={toggleCompare} addToCart={addToCart} user={user} notify={notify} setModal={setModal} />
     <CartDialog open={modal === 'cart'} close={close} user={user} cart={cart} updateCartItem={updateCartItem} clearCart={clearCart} notify={notify} />
-    <CompareDialog open={modal === 'compare'} close={close} request={request} compareIds={compareIds} setCompareIds={setCompareIds} notify={notify} />
+    <CompareDialog open={modal === 'compare'} close={close} request={request} compareIds={compareIds} setCompareIds={setCompareIds} notify={notify} addProductToCart={addProductToCart} />
     <ProfileDialog open={modal === 'profile'} close={close} request={request} user={user} setUser={setUser} notify={notify} />
   </>
 }

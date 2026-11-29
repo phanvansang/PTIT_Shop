@@ -109,6 +109,7 @@ public class ProductsController : ControllerBase
             .Include(p => p.Category)
             .Include(p => p.Brand)
             .Include(p => p.Specs.OrderBy(s => s.DisplayOrder))
+            .Include(p => p.Images.OrderBy(i => i.DisplayOrder))
             .Include(p => p.ScoreMetrics.OrderBy(m => m.DisplayOrder))
             .Include(p => p.Reviews.OrderByDescending(r => r.CreatedAt))
                 .ThenInclude(r => r.User)
@@ -131,6 +132,7 @@ public class ProductsController : ControllerBase
             .Include(p => p.Category)
             .Include(p => p.Brand)
             .Include(p => p.Specs.OrderBy(s => s.DisplayOrder))
+            .Include(p => p.Images.OrderBy(i => i.DisplayOrder))
             .Include(p => p.ScoreMetrics.OrderBy(m => m.DisplayOrder))
             .Include(p => p.Reviews.OrderByDescending(r => r.CreatedAt))
                 .ThenInclude(r => r.User)
@@ -194,6 +196,7 @@ public class ProductsController : ControllerBase
             .Include(p => p.Category)
             .Include(p => p.Brand)
             .Include(p => p.Specs.OrderBy(s => s.DisplayOrder))
+            .Include(p => p.Images.OrderBy(i => i.DisplayOrder))
             .Include(p => p.ScoreMetrics.OrderBy(m => m.DisplayOrder))
             .Include(p => p.Reviews)
                 .ThenInclude(r => r.User)
@@ -345,6 +348,7 @@ public class ProductsController : ControllerBase
             .Include(p => p.Category)
             .Include(p => p.Brand)
             .Include(p => p.Specs.OrderBy(s => s.DisplayOrder))
+            .Include(p => p.Images.OrderBy(i => i.DisplayOrder))
             .Include(p => p.ScoreMetrics.OrderBy(m => m.DisplayOrder))
             .Include(p => p.Reviews.OrderByDescending(r => r.CreatedAt))
                 .ThenInclude(r => r.User)
@@ -512,6 +516,7 @@ public class ProductsController : ControllerBase
         p.UpdatedAt,
         p.Reviews.Count > 0 ? Math.Round(p.Reviews.Average(r => r.Rating), 1) : 0,
         p.Reviews.Count,
+        p.Images.OrderBy(i => i.DisplayOrder).Select(i => new ProductImageDto(i.Id, i.Url, i.SourceUrl, i.FileName, i.ContentType, i.Width, i.Height, i.DisplayOrder)).ToList(),
         p.Specs.Select(s => new ProductSpecDto(s.Id, s.SectionName, s.FieldName, s.Value, s.Unit, s.DisplayOrder)).ToList(),
         p.ScoreMetrics.Select(m => new ProductScoreMetricDto(m.Id, m.Label, m.Value, m.DisplayOrder)).ToList(),
         p.Reviews.Select(r => new ProductReviewDto(r.Id, r.UserId, r.User.FullName, r.Rating, r.Comment, r.CreatedAt)).ToList()

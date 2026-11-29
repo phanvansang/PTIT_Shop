@@ -7,6 +7,7 @@ import { ShopProvider, useShop } from '@/context/ShopContext'
 import { AdminPage } from '@/pages/AdminPage'
 import { HomePage } from '@/pages/HomePage'
 import { SearchPage } from '@/pages/SearchPage'
+import { ProductDetailPage } from '@/pages/ProductDetailPage'
 import { CheckoutPage } from '@/pages/CheckoutPage'
 import { OrdersPage } from '@/pages/OrdersPage'
 import { CartPage } from '@/pages/CartPage'
@@ -27,7 +28,7 @@ function StoreLayout() {
   const location = useLocation()
   const admin = user?.role === 'Admin'
 
-  const openProduct = useCallback(id => { setProductId(id); setModal('detail') }, [])
+  const openProduct = useCallback(id => navigate(`/products/${id}`), [navigate])
   const submitSearch = event => {
     event.preventDefault()
     const query = search.trim()
@@ -102,7 +103,7 @@ function StoreLayout() {
           {!admin && <Button className="btn btn-outline" aria-label={`So sánh, ${compareIds.length} sản phẩm`} onClick={() => setModal('compare')}><GitCompareArrows size={17} /><span>So sánh</span><Badge className="badge-count">{compareIds.length}</Badge></Button>}
           {!admin && <Button className="btn btn-soft" aria-label={`Giỏ hàng, ${cart.totalItems || 0} sản phẩm`} onClick={() => navigate('/cart')}><ShoppingCart size={17} /><span>Giỏ hàng</span><Badge className="badge-count">{cart.totalItems || 0}</Badge></Button>}
           <div className="account-menu">
-            <Button className="account-menu-trigger" aria-label="Mở menu tài khoản" aria-expanded={modal === 'account'} aria-haspopup="menu" onClick={() => setModal(modal === 'account' ? '' : 'account')}><UserRound size={20} /><span className="account-menu-label">Tài khoản</span></Button>
+            <Button className="account-menu-trigger" aria-label="Mở menu tài khoản" aria-expanded={modal === 'account'} aria-haspopup="menu" onClick={() => setModal(modal === 'account' ? '' : 'account')}><UserRound size={20} /><span className="account-menu-label">{user ? (admin ? 'Quản trị viên' : user.fullName || user.username) : 'Tài khoản'}</span></Button>
             {modal === 'account' && <div className="account-dropdown" role="menu">
               <div className="account-menu-identity"><strong>{user ? (admin ? 'Quản trị viên' : user.fullName) : 'Chào mừng bạn'}</strong><small>{user?.email || 'Đăng nhập để quản lý tài khoản và đơn hàng'}</small></div>
               {user && !admin && <><button role="menuitem" onClick={() => setModal('profile')}>Thông tin tài khoản</button><Link role="menuitem" to="/orders" onClick={() => setModal('')}>Đơn mua</Link></>}
@@ -171,13 +172,14 @@ function AppRoutes() {
       <Route index element={<HomePage />} />
       <Route path="search" element={<SearchPage />} />
       <Route path="search.html" element={<SearchPage />} />
+      <Route path="products/:id" element={<ProductDetailPage />} />
       <Route path="cart" element={<CartPage />} />
       <Route path="checkout" element={<CheckoutPage />} />
       <Route path="orders" element={<OrdersPage />} />
       <Route path="policies/:policy" element={<PolicyPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Route>
-    <Route path="admin/login" element={user?.role === 'Admin' ? <Navigate to="/admin" replace /> : user?.role === 'Customer' ? <Navigate to="/" replace /> : <><AdminPage /><ToastStack /></>} />
+    <Route path="admin/login" element={user?.role === 'Admin' ? <Navigate to="/admin" replace /> : <><AdminPage /><ToastStack /></>} />
     <Route path="admin" element={user?.role === 'Customer' ? <Navigate to="/" replace /> : !user ? <Navigate to="/admin/login" replace /> : <><AdminPage /><ToastStack /></>} />
     <Route path="admin.html" element={user?.role === 'Customer' ? <Navigate to="/" replace /> : !user ? <Navigate to="/admin/login" replace /> : <><AdminPage /><ToastStack /></>} />
   </Routes>
