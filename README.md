@@ -40,16 +40,71 @@ npm run dev
 - **API**: http://localhost:5080/ (Vite proxy các request `/api` sang API)
 - **Swagger API Docs**: http://localhost:5080/swagger
 
-### 4. Build và chạy web qua ASP.NET Core
-```bash
-cd PtitShop.Web
+### 4. Build và chạy chung FE + BE bằng một lệnh
+
+Production hiện chạy Frontend và Backend trong cùng một tiến trình ASP.NET Core: Frontend được build thành thư mục `PtitShop.Web/dist`, sau đó copy vào `PtitShop.Api/wwwroot`. Khi API khởi động, ASP.NET Core vừa cung cấp REST API vừa phục vụ giao diện React đã build trên cùng cổng `5080`.
+
+#### Windows PowerShell
+
+Tại thư mục gốc project (`PTIT_Shop`), chạy:
+
+```powershell
+Set-Location PtitShop.Web
+npm ci
 npm run build
-cd ../PtitShop.Api
+Set-Location ..\PtitShop.Api
+if (Test-Path wwwroot) { Remove-Item wwwroot -Recurse -Force }
+Copy-Item ..\PtitShop.Web\dist wwwroot -Recurse
+dotnet restore
 dotnet run --urls http://localhost:5080
 ```
-- **Website React đã build**: http://localhost:5080/
+
+Hoặc chạy gọn trên một dòng PowerShell:
+
+```powershell
+cd PtitShop.Web; npm ci; npm run build; cd ..\PtitShop.Api; if (Test-Path wwwroot) { Remove-Item wwwroot -Recurse -Force }; Copy-Item ..\PtitShop.Web\dist wwwroot -Recurse; dotnet restore; dotnet run --urls http://localhost:5080
+```
+
+#### Linux/Ubuntu hoặc Git Bash
+
+```bash
+cd PtitShop.Web && npm ci && npm run build && cd ../PtitShop.Api && rm -rf wwwroot && cp -r ../PtitShop.Web/dist wwwroot && dotnet restore && dotnet run --urls http://localhost:5080
+```
+
+Quy trình trên thực hiện lần lượt:
+
+1. Cài dependency Frontend bằng `npm ci`.
+2. Build Frontend bằng `npm run build`.
+3. Xóa và tạo lại `PtitShop.Api/wwwroot`.
+4. Copy toàn bộ nội dung `PtitShop.Web/dist` vào `PtitShop.Api/wwwroot`.
+5. Restore và khởi động Backend tại `http://localhost:5080`.
+
+Nếu muốn dùng script cố định trên Linux, tạo file `start-all.sh` ở thư mục gốc:
+
+```bash
+#!/usr/bin/env bash
+set -e
+cd "$(dirname "$0")/PtitShop.Web"
+npm ci
+npm run build
+rm -rf ../PtitShop.Api/wwwroot
+cp -r dist ../PtitShop.Api/wwwroot
+cd ../PtitShop.Api
+dotnet restore
+dotnet run --urls http://localhost:5080
+```
+
+Cấp quyền và chạy:
+
+```bash
+chmod +x start-all.sh
+./start-all.sh
+```
+
+- **Website React và API**: http://localhost:5080/
 - **Trang quản trị**: http://localhost:5080/admin
-- Vite build đặt trong `PtitShop.Web/dist`; API phục vụ thư mục này và fallback các URL frontend về `index.html`.
+- **Swagger API Docs**: http://localhost:5080/swagger
+- Không chạy `npm run dev` trong chế độ này; Frontend và Backend dùng chung tiến trình ASP.NET Core.
 
 ### 5. Public test từ xa qua Cloudflare Tunnel (tuỳ chọn)
 ```bash
