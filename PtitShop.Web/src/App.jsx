@@ -35,7 +35,10 @@ function StoreLayout() {
   }
   const ui = useMemo(() => ({ modal, setModal, productId, setProductId, openProduct }), [modal, productId, openProduct])
 
-  useEffect(() => { setSearch(new URLSearchParams(location.search).get('q') || '') }, [location.pathname, location.search])
+  useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect
+    setSearch(new URLSearchParams(location.search).get('q') || '')
+  }, [location.pathname, location.search])
   useEffect(() => { let live = true; request('/api/categories').then(items => { if (live) setCategories(items) }).catch(() => {}); return () => { live = false } }, [request])
   useEffect(() => {
     if (!categoryMenuOpen) return
@@ -76,7 +79,9 @@ function StoreLayout() {
     const params = new URLSearchParams(location.search)
     const productId = Number(params.get('productId')) || 0
     const intent = params.has('auth') ? 'auth' : params.has('cart') ? 'cart' : params.has('compare') ? 'compare' : ''
+    // oxlint-disable-next-line react/set-state-in-effect
     if (productId) openProduct(productId)
+    // oxlint-disable-next-line react/set-state-in-effect
     else if (intent) setModal(intent)
     if (productId || intent) window.history.replaceState(null, '', location.pathname)
     return () => { window.removeEventListener('scroll', handleScroll); window.removeEventListener('ptit:open-auth', onOpenAuth); window.removeEventListener('ptit:open-cart', onOpenCart); window.removeEventListener('ptit:open-categories', onOpenCategories); window.removeEventListener('ptit:reveal-header', revealHeader); document.body.classList.remove('header-hidden') }

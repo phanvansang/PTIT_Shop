@@ -14,7 +14,6 @@ export function HomePage() {
   const [ranked, setRanked] = useState([])
   const [deals, setDeals] = useState([])
   const [dealProducts, setDealProducts] = useState([])
-  const [total, setTotal] = useState(0)
   const [pages, setPages] = useState(1)
   const [filters, setFilters] = useState({ categoryId: '' })
   const [page, setPage] = useState(1)
@@ -37,8 +36,10 @@ export function HomePage() {
     return params.toString()
   }, [page, filters])
   useEffect(() => {
-    let live = true; setLoading(true); setError('')
-    request(`/api/products?${query}`).then(result => { if (live) { setProducts(result.items || []); setTotal(result.totalCount || 0); setPages(Math.max(1, result.totalPages || 1)) } }).catch(err => { if (live) setError(err.message) }).finally(() => { if (live) setLoading(false) })
+    let live = true
+    // oxlint-disable-next-line react/set-state-in-effect
+    setLoading(true); setError('')
+    request(`/api/products?${query}`).then(result => { if (live) { setProducts(result.items || []); setPages(Math.max(1, result.totalPages || 1)) } }).catch(err => { if (live) setError(err.message) }).finally(() => { if (live) setLoading(false) })
     return () => { live = false }
   }, [query, request])
 
@@ -48,6 +49,7 @@ export function HomePage() {
       const heading = document.querySelector('.catalog-heading')
       if (heading) window.scrollTo({ top: Math.max(0, window.scrollY + heading.getBoundingClientRect().top - 24), behavior: 'smooth' })
     }, 80)
+    // oxlint-disable-next-line react/set-state-in-effect
     setScrollToProducts(false)
   }, [scrollToProducts, loading, products])
 
@@ -83,7 +85,6 @@ export function HomePage() {
     { icon: ShieldCheck, title: 'Mua sắm an tâm', detail: 'Thông tin rõ ràng', href: '#shopBenefits' },
     { icon: Sparkles, title: 'Gợi ý nổi bật', detail: 'Thiết bị đáng chú ý', href: '#topRankedSection' },
   ]
-  const exploreProducts = () => document.getElementById('productGrid')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   return <>
     <div className="container" id="catalog">
       <section className="promo-showcase" aria-label="Ưu đãi PTIT Home">

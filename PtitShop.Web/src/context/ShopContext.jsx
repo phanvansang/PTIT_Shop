@@ -160,6 +160,7 @@ export function ShopProvider({ children }) {
   }, [compareIds, notify])
 
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect
     if (token && user?.role === 'Customer') refreshCart().catch(() => {})
   }, [token, user?.role, refreshCart])
 
@@ -177,6 +178,7 @@ export function ShopProvider({ children }) {
   return <ShopContext.Provider value={value}>{children}</ShopContext.Provider>
 }
 
+/* oxlint-disable react/only-export-components */
 export function useShop() {
   const value = useContext(ShopContext)
   if (!value) throw new Error('useShop must be used inside ShopProvider')

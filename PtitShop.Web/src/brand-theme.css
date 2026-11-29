@@ -219,7 +219,7 @@ body { background: var(--bg); color: var(--text); }
 .deal-card-body > [data-slot="button"], .deal-card-body > button:last-child { width: 100%; height: auto; min-height: 40px; flex: 0 0 40px; align-self: stretch; margin-top: auto; }
 
 /* Campaigns and responsive storefront header */
-.announcement-bar { min-height: 38px; justify-content: center; gap: 12px; padding: 6px 18px; background: #17191d; color: #fff; letter-spacing: 0; }
+.announcement-bar { position: relative; min-height: 38px; justify-content: center; gap: 12px; padding: 6px 54px 6px 18px; background: #17191d; color: #fff; letter-spacing: 0; }
 .announcement-bar .announcement-campaign { padding: 4px 8px; border-radius: 5px; background: #cb1c22; color: #fff; font-size: .62rem; letter-spacing: .08em; }
 .announcement-bar strong { color: #fff; font-size: .75rem; }
 .announcement-bar .announcement-copy { color: #d7dade; font-size: .72rem; }

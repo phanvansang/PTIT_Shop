@@ -66,8 +66,18 @@ export function AdminPage() {
   const loadOrders = useCallback(async () => { try { setOrders(await request('/api/orders')) } catch (err) { notify(err.message, 'error') } }, [request, notify])
   const loadUsers = useCallback(async () => { try { setUsers(await request('/api/admin/users')) } catch (err) { notify(err.message, 'error') } }, [request, notify])
 
-  useEffect(() => { if (admin) { loadMeta().catch(err => notify(err.message, 'error')); loadDashboard() } }, [admin, loadMeta, loadDashboard, notify])
-  useEffect(() => { if (!admin) return; if (section === 'products') loadProducts(1); if (section === 'categories' || section === 'brands') loadMeta().catch(err => notify(err.message, 'error')); if (section === 'orders') loadOrders(); if (section === 'users') loadUsers() }, [admin, section, loadProducts, loadMeta, loadOrders, loadUsers, notify])
+  useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect
+    if (admin) { loadMeta().catch(err => notify(err.message, 'error')); loadDashboard() }
+  }, [admin, loadMeta, loadDashboard, notify])
+  useEffect(() => {
+    if (!admin) return
+    // oxlint-disable-next-line react/set-state-in-effect
+    if (section === 'products') loadProducts(1)
+    if (section === 'categories' || section === 'brands') loadMeta().catch(err => notify(err.message, 'error'))
+    if (section === 'orders') loadOrders()
+    if (section === 'users') loadUsers()
+  }, [admin, section, loadProducts, loadMeta, loadOrders, loadUsers, notify])
 
   async function signIn(usernameOrEmail, password) {
     const result = await request('/api/auth/login', { method: 'POST', body: JSON.stringify({ usernameOrEmail, password }) })

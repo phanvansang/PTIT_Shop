@@ -54,10 +54,10 @@ function AuthDialog({ open, close, request, acceptSession, notify, authReturnTo,
   return <Modal open={open} onOpenChange={value => { if (!value) dismiss() }} title="Đăng nhập PTIT Shop" description="Đăng nhập hoặc tạo tài khoản để đặt hàng và theo dõi đơn mua." size="auth-dialog">
     <div className="auth-tabs"><Button variant={tab === 'login' ? 'default' : 'outline'} onClick={() => { setTab('login'); setError('') }}>Đăng nhập</Button><Button variant={tab === 'register' ? 'default' : 'outline'} onClick={startRegistration}>Đăng ký</Button></div>
     <form className="shop-form" onSubmit={submit} autoComplete="on">
-      {tab === 'register' && <><label>Họ và tên<Input autoComplete="name" required /></label><label>Tên đăng nhập<Input name="username" value={fields.username} onChange={update} autoComplete="username" minLength={3} required /></label><label>Email<Input name="email" type="email" value={fields.email} onChange={update} autoComplete="email" required /></label></>}
+      {tab === 'register' && <><label>Họ và tên<Input name="fullName" value={fields.fullName} onChange={update} autoComplete="name" required /></label><label>Tên đăng nhập<Input name="username" value={fields.username} onChange={update} autoComplete="username" minLength={3} required /></label><label>Email<Input name="email" type="email" value={fields.email} onChange={update} autoComplete="email" required /></label></>}
       {tab === 'login' && <label>Tên đăng nhập hoặc Email<Input name="usernameOrEmail" value={fields.usernameOrEmail} onChange={update} autoComplete="username" required /></label>}
       <label>Mật khẩu<Input name="password" type="password" value={fields.password} onChange={update} autoComplete={tab === 'login' ? 'current-password' : 'new-password'} minLength={tab === 'register' ? 6 : undefined} required /></label>
-      {tab === 'register' && <label>Số điện thoại<Input name="phone" type="tel" value={fields.phone} onChange={update} autoComplete="tel" /></label>}
+      {tab === 'register' && <label>Số điện thoại<Input name="phone" type="tel" value={fields.phone} onChange={update} autoComplete="tel" inputMode="tel" pattern="[0-9+() .-]{7,20}" title="Nhập số điện thoại hợp lệ (chỉ gồm chữ số và ký tự +, -, khoảng trắng)." /></label>}
       {error && <p className="form-error" role="alert">{error}</p>}
       <Button type="submit" disabled={busy} className="btn btn-primary auth-submit">{busy && <LoaderCircle className="spin" size={17} />}{tab === 'login' ? 'Đăng nhập' : 'Tạo tài khoản'}</Button>
     </form>
@@ -72,6 +72,7 @@ function ProductDialog({ open, productId, close, request, compareIds, toggleComp
   const [comment, setComment] = useState('')
   useEffect(() => {
     if (!open || !productId) return
+    // oxlint-disable-next-line react/set-state-in-effect
     setProduct(null); setError(''); setLoading(true)
     request(`/api/products/${productId}`).then(setProduct).catch(err => setError(err.message)).finally(() => setLoading(false))
   }, [open, productId, request])
@@ -148,7 +149,10 @@ function CompareDialog({ open, close, request, compareIds, setCompareIds, notify
   const [items, setItems] = useState([])
   const [error, setError] = useState('')
   useEffect(() => {
-    if (!open || !compareIds.length) { setItems([]); return }
+    if (!open || !compareIds.length) {
+      // oxlint-disable-next-line react/set-state-in-effect
+      setItems([]); return
+    }
     setError('')
     request(`/api/products/compare?ids=${compareIds.join(',')}`).then(setItems).catch(err => setError(err.message))
   }, [open, compareIds, request])

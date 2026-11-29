@@ -782,6 +782,7 @@ button, a, select { touch-action: manipulation; }
 :focus-visible { outline: 3px solid rgba(234, 88, 12, .48); outline-offset: 3px; }
 
 .announcement-bar {
+  position: relative;
   min-height: 31px;
   display: flex;
   align-items: center;
@@ -1011,6 +1012,7 @@ button, a, select { touch-action: manipulation; }
 @media (max-width: 560px) {
   .announcement-bar { min-height: 28px; justify-content: center; padding: 4px 10px; font-size: .6rem; }
   .announcement-bar span:last-child { display: none; }
+  .announcement-bar .announcement-close { display: inline-grid; }
   .navbar-inner { grid-template-columns: auto 1fr; padding: 10px 13px; gap: 10px; }
   .brand-mark { width: 38px; height: 38px; }
   .brand-copy { font-size: .97rem; }

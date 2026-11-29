@@ -19,7 +19,10 @@ export async function apiRequest(url, options = {}, token = localStorage.getItem
       : response.status === 403
         ? 'Tài khoản đã bị khóa hoặc bạn không có quyền thực hiện thao tác này.'
         : `Lỗi ${response.status}`
-    throw new ApiError(data?.message || fallback, response.status)
+    const validationMessage = data?.errors
+      ? Object.values(data.errors).flat().join(' ')
+      : null
+    throw new ApiError(data?.message || validationMessage || fallback, response.status)
   }
   return data
 }

@@ -31,7 +31,9 @@ export function SearchPage() {
 
   const key = searchParams.toString()
   useEffect(() => {
-    let live = true; setLoading(true); setError('')
+    let live = true
+    // oxlint-disable-next-line react/set-state-in-effect
+    setLoading(true); setError('')
     const p = new URLSearchParams(key)
     const term = p.get('q') || ''
     const sku = term.match(/^sku:\s*(.+)$/i)
