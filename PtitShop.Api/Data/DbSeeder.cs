@@ -53,15 +53,17 @@ public class DbSeeder
 
     public async Task<ImportResult> ImportFromJsonAsync(string jsonFilePath, bool skipIfProductsExist = true)
     {
-        if (skipIfProductsExist && await _db.Products.AnyAsync())
-        {
-            return new ImportResult(0, 0, 0, "Dữ liệu sản phẩm đã tồn tại trong database.");
-        }
-
         if (!File.Exists(jsonFilePath))
         {
             _logger.LogWarning("Seed JSON file not found at {Path}", jsonFilePath);
             return new ImportResult(0, 0, 0, $"Không tìm thấy file JSON tại {jsonFilePath}");
+        }
+
+        var existingProductCount = await _db.Products.CountAsync();
+        var backfillImagesOnly = skipIfProductsExist && existingProductCount > 0;
+        if (backfillImagesOnly && !await _db.Products.AnyAsync(p => p.ImageUrl == null || p.ImageUrl == ""))
+        {
+            return new ImportResult(0, 0, 0, "Dữ liệu sản phẩm đã tồn tại trong database.");
         }
 
         _logger.LogInformation("Importing products from {Path}...", jsonFilePath);
@@ -76,11 +78,13 @@ public class DbSeeder
 
         var existingCategories = await _db.Categories.ToDictionaryAsync(c => c.Slug, StringComparer.OrdinalIgnoreCase);
         var existingBrands = await _db.Brands.ToDictionaryAsync(b => b.Slug, StringComparer.OrdinalIgnoreCase);
-        var existingSkus = new HashSet<string>(await _db.Products.Select(p => p.Sku).ToListAsync(), StringComparer.OrdinalIgnoreCase);
+        var existingProductsBySku = await _db.Products.ToDictionaryAsync(p => p.Sku, StringComparer.OrdinalIgnoreCase);
+        var existingSkus = new HashSet<string>(existingProductsBySku.Keys, StringComparer.OrdinalIgnoreCase);
 
         int categoriesAdded = 0;
         int brandsAdded = 0;
         int productsAdded = 0;
+        int imagesUpdated = 0;
         int categoryOrder = existingCategories.Count + 1;
 
         var newProducts = new List<Product>();
@@ -93,6 +97,21 @@ public class DbSeeder
             var sku = GetString(item, "published_sku") ?? GetString(item, "rank_anchor") ?? SlugHelper.ToSlug(productName);
             if (sku.Length > 195) sku = sku[..195];
 
+            var imageUrl = Truncate(GetImageUrl(item), 495);
+            var galleryImages = GetGalleryImages(item);
+            if (existingProductsBySku.TryGetValue(sku, out var existingProduct))
+            {
+                if (string.IsNullOrWhiteSpace(existingProduct.ImageUrl) && !string.IsNullOrWhiteSpace(imageUrl))
+                {
+                    existingProduct.ImageUrl = imageUrl;
+                    imagesUpdated++;
+                }
+                if (existingProduct.Images.Count == 0)
+                    AddGalleryImages(existingProduct, galleryImages);
+                continue;
+            }
+
+            if (backfillImagesOnly) continue;
             if (existingSkus.Contains(sku)) continue;
             existingSkus.Add(sku);
 
@@ -180,11 +199,13 @@ public class DbSeeder
                 Retailer = GetString(item, "retailer"),
                 RetailerUrl = Truncate(GetString(item, "retailer_url"), 495),
                 SourceUrl = Truncate(GetString(item, "product_url"), 495),
+                ImageUrl = imageUrl,
                 Description = description,
                 IsActive = true,
                 IsFeatured = rank is <= 3 && score >= 65,
                 CheckedOn = GetString(item, "checked_on") ?? GetString(item, "board_updated_on")
             };
+            AddGalleryImages(product, galleryImages);
 
             // Add ranking_specs
             int specOrder = 1;
@@ -267,6 +288,14 @@ public class DbSeeder
             productsAdded++;
         }
 
+        // Startup seeding can backfill image URLs without inserting duplicate products.
+        if (backfillImagesOnly)
+        {
+            await _db.SaveChangesAsync();
+            _logger.LogInformation("Backfilled image URLs for {Images} existing products.", imagesUpdated);
+            return new ImportResult(0, 0, 0, $"Đã cập nhật ảnh cho {imagesUpdated} sản phẩm từ file JSON.");
+        }
+
         // Save categories and brands first, then batch-save products
         await _db.SaveChangesAsync();
 
@@ -285,6 +314,33 @@ public class DbSeeder
             $"Đã import thành công {productsAdded} sản phẩm, {categoriesAdded} danh mục, {brandsAdded} thương hiệu.");
     }
 
+    private static void AddGalleryImages(Product product, IReadOnlyList<JsonElement> images)
+    {
+        for (var index = 0; index < images.Count; index++)
+        {
+            var image = images[index];
+            var url = GetString(image, "url") ?? GetString(image, "image_url");
+            if (string.IsNullOrWhiteSpace(url)) continue;
+            product.Images.Add(new ProductImage
+            {
+                Url = Truncate(url, 495)!,
+                SourceUrl = Truncate(GetString(image, "source_url"), 495),
+                FileName = Truncate(GetString(image, "filename"), 245),
+                ContentType = Truncate(GetString(image, "content_type"), 45),
+                Width = GetInt(image, "width"),
+                Height = GetInt(image, "height"),
+                DisplayOrder = index + 1
+            });
+        }
+    }
+
+    private static IReadOnlyList<JsonElement> GetGalleryImages(JsonElement item)
+    {
+        if (item.TryGetProperty("images", out var images) && images.ValueKind == JsonValueKind.Array)
+            return images.EnumerateArray().ToList();
+        return Array.Empty<JsonElement>();
+    }
+
     private static bool IsNoiseSpec(string field, string value)
     {
         if (field.StartsWith("\"") || field.StartsWith(",") || field.Contains("@context") || field.Contains("script.") || field.Contains("gtag("))
@@ -296,6 +352,23 @@ public class DbSeeder
 
     private static string? Truncate(string? s, int maxLen) =>
         s is null ? null : (s.Length <= maxLen ? s : s[..maxLen]);
+
+    private static string? GetImageUrl(JsonElement item)
+    {
+        var imageUrl = GetString(item, "image_url") ?? GetString(item, "imageUrl");
+        if (!string.IsNullOrWhiteSpace(imageUrl)) return imageUrl;
+
+        if (item.TryGetProperty("image_urls", out var imageUrls) && imageUrls.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var image in imageUrls.EnumerateArray())
+            {
+                if (image.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(image.GetString()))
+                    return image.GetString()!.Trim();
+            }
+        }
+
+        return null;
+    }
 
     private static string? GetString(JsonElement el, string prop)
     {

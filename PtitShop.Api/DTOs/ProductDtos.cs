@@ -42,6 +42,17 @@ public record ProductReviewDto(
     DateTime CreatedAt
 );
 
+public record ProductImageDto(
+    int Id,
+    string Url,
+    string? SourceUrl,
+    string? FileName,
+    string? ContentType,
+    int? Width,
+    int? Height,
+    int DisplayOrder
+);
+
 public record ProductListItemDto(
     int Id,
     string Sku,
@@ -102,6 +113,7 @@ public record ProductDetailDto(
     DateTime UpdatedAt,
     double AverageRating,
     int ReviewCount,
+    List<ProductImageDto> Images,
     List<ProductSpecDto> Specs,
     List<ProductScoreMetricDto> ScoreMetrics,
     List<ProductReviewDto> Reviews

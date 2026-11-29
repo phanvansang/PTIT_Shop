@@ -1,17 +1,26 @@
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using PtitShop.Api.Data;
 using PtitShop.Api.Services;
+
+var frontendRoot = new[]
+    {
+        Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "..", "PtitShop.Web", "dist")),
+        Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "PtitShop.Web", "dist")),
+        Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "wwwroot"))
+    }
+    .FirstOrDefault(path => Directory.Exists(path) && File.Exists(Path.Combine(path, "index.html")));
 
 var builder = WebApplication.CreateBuilder(args);
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
 
-var serverVersion = new MariaDbServerVersion(new Version(12, 1, 2));
+var serverVersion = ServerVersion.AutoDetect(connectionString);
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseMySql(connectionString, serverVersion, mySqlOptions =>
@@ -84,6 +93,9 @@ builder.Services.AddSwaggerGen(c =>
 });
 
 var app = builder.Build();
+var frontendFileProvider = frontendRoot is null
+    ? app.Environment.WebRootFileProvider
+    : new PhysicalFileProvider(frontendRoot);
 
 // Auto-apply EF Core migrations & seed Admin + JSON products on startup
 using (var scope = app.Services.CreateScope())
@@ -100,7 +112,7 @@ using (var scope = app.Services.CreateScope())
         var autoSeed = app.Configuration.GetValue<bool>("SeedData:AutoSeedOnStartup", true);
         if (autoSeed)
         {
-            var configuredPath = app.Configuration["SeedData:JsonFilePath"] ?? "../san-pham-xep-hang (1).json";
+            var configuredPath = app.Configuration["SeedData:JsonFilePath"] ?? "../data.json";
             var fullPath = Path.GetFullPath(configuredPath, Directory.GetCurrentDirectory());
             if (!File.Exists(fullPath))
                 fullPath = Path.GetFullPath(configuredPath, AppContext.BaseDirectory);
@@ -123,12 +135,34 @@ app.UseSwaggerUI(c =>
 });
 
 app.UseCors("AllowAll");
-app.UseDefaultFiles();
-app.UseStaticFiles();
+app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = frontendFileProvider });
+app.UseStaticFiles(new StaticFileOptions { FileProvider = frontendFileProvider });
 
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+
+if (frontendRoot is not null)
+{
+    app.MapFallback(async context =>
+    {
+        if (context.Request.Path.StartsWithSegments("/api") || context.Request.Path.StartsWithSegments("/swagger"))
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+
+        var indexPath = Path.Combine(frontendRoot, "index.html");
+        if (!File.Exists(indexPath))
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+
+        context.Response.ContentType = "text/html; charset=utf-8";
+        await context.Response.SendFileAsync(indexPath);
+    });
+}
 
 app.Run();

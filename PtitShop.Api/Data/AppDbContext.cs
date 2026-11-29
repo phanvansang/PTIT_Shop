@@ -14,6 +14,7 @@ public class AppDbContext : DbContext
     public DbSet<Brand> Brands => Set<Brand>();
     public DbSet<Product> Products => Set<Product>();
     public DbSet<ProductSpec> ProductSpecs => Set<ProductSpec>();
+    public DbSet<ProductImage> ProductImages => Set<ProductImage>();
     public DbSet<ProductScoreMetric> ProductScoreMetrics => Set<ProductScoreMetric>();
     public DbSet<ProductReview> ProductReviews => Set<ProductReview>();
     public DbSet<CartItem> CartItems => Set<CartItem>();
@@ -68,6 +69,15 @@ public class AppDbContext : DbContext
             entity.HasOne(s => s.Product)
                 .WithMany(p => p.Specs)
                 .HasForeignKey(s => s.ProductId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ProductImage>(entity =>
+        {
+            entity.HasIndex(i => new { i.ProductId, i.DisplayOrder });
+            entity.HasOne(i => i.Product)
+                .WithMany(p => p.Images)
+                .HasForeignKey(i => i.ProductId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

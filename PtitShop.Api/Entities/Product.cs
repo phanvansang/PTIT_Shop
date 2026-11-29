@@ -75,6 +75,7 @@ public class Product
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
     public ICollection<ProductSpec> Specs { get; set; } = new List<ProductSpec>();
+    public ICollection<ProductImage> Images { get; set; } = new List<ProductImage>();
     public ICollection<ProductScoreMetric> ScoreMetrics { get; set; } = new List<ProductScoreMetric>();
     public ICollection<ProductReview> Reviews { get; set; } = new List<ProductReview>();
 }
